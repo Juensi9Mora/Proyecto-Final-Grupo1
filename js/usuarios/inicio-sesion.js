@@ -92,7 +92,8 @@ function mostrarErroresLogin(errores) {
 
         mensajeLogin.textContent = `¡Bienvenido, ${usuario.nombre}!`;
         mensajeLogin.className = "mensaje mensaje-ok";
-        alert(`Inicio de sesión exitoso. ¡Hola, ${usuario.nombre}!`);
+
+        window.location.href = ruta('index.html');
     });
 
     // Guarda la sesión unificada

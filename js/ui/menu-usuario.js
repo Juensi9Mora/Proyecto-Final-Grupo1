@@ -13,7 +13,7 @@ export function iniciarMenuUsuario() {
     menu.classList.toggle('abierto', abrir);
     boton.setAttribute('aria-expanded', abrir);
 
-    // en celular, si se abre este menú se cierra el menú hamburguesa
+    
     if (abrir) {
       document.getElementById('navMenu')?.classList.remove('activo');
       document.getElementById('menuToggle')?.classList.remove('activo');
@@ -22,12 +22,10 @@ export function iniciarMenuUsuario() {
 
   boton.addEventListener('click', () => alternar(!estaAbierto()));
 
-  // clic fuera del menú: se cierra
   document.addEventListener('click', (e) => {
     if (estaAbierto() && !menu.contains(e.target) && !boton.contains(e.target)) alternar(false);
   });
 
-  // tecla Esc: se cierra y el foco vuelve al botón
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && estaAbierto()) {
       alternar(false);
@@ -35,7 +33,6 @@ export function iniciarMenuUsuario() {
     }
   });
 
-  // al abrir el menú hamburguesa, se cierra este
   document.getElementById('menuToggle')?.addEventListener('click', () => alternar(false));
 
   menu.addEventListener('click', (e) => {
