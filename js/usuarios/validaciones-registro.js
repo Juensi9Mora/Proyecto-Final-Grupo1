@@ -2,6 +2,12 @@ import { iniciarSesion } from "../services/sesionService.js";
 const formulario = document.getElementById("formulario-registro");
 const mensajeRegistro = document.getElementById("mensaje-registro");
 
+// Si venía de Reservas, el link "Iniciar sesión" también lleva la nota.
+  const enlaceLogin = document.getElementById("ir-login");
+  if (enlaceLogin && new URLSearchParams(window.location.search).get("volver") === "reservas") {
+      enlaceLogin.href = "inicio_sesion.html?volver=reservas";
+  }
+  
 const CLAVE_USUARIOS = "usuariosRegistrados";
 
 export function obtenerUsuarios() {
@@ -76,6 +82,7 @@ export async function registrarUsuario(datos) {
         nombre: datos.nombre,
         telefono: datos.telefono,
         correo: datos.correo,
+        rol: datos.rol || "cliente",
         sal,
         contrasenaHash: await hashearContrasena(datos.contrasena, sal),
         creado: new Date().toISOString(),
@@ -189,9 +196,13 @@ if (formulario) {
             mensajeRegistro.textContent = `¡Bienvenido, ${usuario.nombre}! Listo para jugar.`;
             mensajeRegistro.className = "mensaje mensaje-ok";
 
-            setTimeout(() => {
-                window.location.href = "../index.html";
-            }, 1500);
+           // Si venía de Reservas, vuelve a Reservas para terminar; si no, va a su perfil.
+              const volver = new URLSearchParams(window.location.search).get("volver");
+              const destino = volver === "reservas" ? "reservas.html" : "perfil.html";
+
+              setTimeout(() => {
+                  window.location.href = destino;
+              }, 1500);
         } catch (error) {
             mensajeRegistro.textContent = error.message;
             mensajeRegistro.className = "mensaje mensaje-error";

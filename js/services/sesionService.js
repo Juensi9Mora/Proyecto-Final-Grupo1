@@ -18,9 +18,10 @@ function normalizar(crudo) {
     if (datos && typeof datos === "object") {
         const correo = datos.correo || datos.email || "";
         return {
-            nombre: datos.nombre || datos.name || correo || "Usuario",
-            correo,
-        };
+              id: datos.id || "",
+              nombre: datos.nombre || datos.name || correo || "Usuario",
+              correo,
+          };
     }
 
     const texto = String(datos).trim();
@@ -43,6 +44,7 @@ export function iniciarSesion(usuario) {
         correo: usuario.correo,
         telefono: usuario.telefono || "",
         ciudad: usuario.ciudad || "Bogotá",
+        rol: usuario.rol || "cliente",
     };
     localStorage.setItem(CLAVE_SESION, JSON.stringify(sesion));
 }

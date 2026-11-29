@@ -29,7 +29,7 @@ export class Reserva {
             }
         };
         leerConfirmadas()
-            .filter((r) => r.canchaId === canchaId && r.fecha === fecha)
+            .filter((r) => r.canchaId === canchaId && r.fecha === fecha && r.estado !== "cancelada")
             .forEach((r) => marcar(r, "ocupada"));
         this.items
             .filter((i) => i.id !== ignorarId && i.canchaId === canchaId && i.fecha === fecha)

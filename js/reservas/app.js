@@ -261,8 +261,10 @@ el["form-datos"].addEventListener("submit", (e) => {
         return el["m-jugadores"].focus();
     }
 
-    const r = reserva.confirmar({
-        usuario: el["m-nombre"].value,
+      const sesion = leerUsuario();
+      const r = reserva.confirmar({
+          usuarioId: sesion?.id || "",
+          usuario: el["m-nombre"].value,
         telefono,
         jugadores,
         pago: el["m-pago"].value,

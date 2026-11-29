@@ -13,12 +13,14 @@ const usuariosIniciales = [
         telefono: "3001234567",
         correo: "admin@micancha.com",
         contrasena: "Admin12345",
+        rol: "admin",
     },
     {
         nombre: "Usuario Prueba",
         telefono: "3009876543",
         correo: "prueba@micancha.com",
         contrasena: "Prueba12345",
+        rol: "cliente",
     },
 ];
 
@@ -35,6 +37,23 @@ try {
         error.message,
     );
 }
+ // Las cuentas creadas antes de existir el rol no lo tienen: se lo ponemos.
+  const usuariosGuardados = JSON.parse(localStorage.getItem("usuariosRegistrados") || "[]");
+
+  const usuariosConRol = usuariosGuardados.map((usuario) => {
+      if (usuario.rol) return usuario; // ya tiene rol: no se toca
+
+      const inicial = usuariosIniciales.find((u) => u.correo === usuario.correo);
+      return { ...usuario, rol: inicial ? inicial.rol : "cliente" };
+  });
+
+  localStorage.setItem("usuariosRegistrados", JSON.stringify(usuariosConRol));
+  
+// Si venía de Reservas, el link "Registrarse" también lleva la nota.
+  const enlaceRegistro = document.getElementById("ir-registro");
+  if (enlaceRegistro && new URLSearchParams(window.location.search).get("volver") === "reservas") {
+      enlaceRegistro.href = "registro.html?volver=reservas";
+  }
 
 const formularioLogin = document.getElementById("formulario-login");
 
@@ -118,7 +137,11 @@ formularioLogin.addEventListener("submit", async (evento) => {
     mensajeLogin.textContent = `¡Bienvenido, ${usuario.nombre}!`;
     mensajeLogin.className = "mensaje mensaje-ok";
 
-    setTimeout(() => {
-        window.location.href = "../index.html";
-    }, 800);
+    // Si venía de Reservas, vuelve a Reservas para terminar; si no, va a su perfil.
+      const volver = new URLSearchParams(window.location.search).get("volver");
+      const destino = volver === "reservas" ? "reservas.html" : "perfil.html";
+
+      setTimeout(() => {
+          window.location.href = destino;
+      }, 800);
 });
