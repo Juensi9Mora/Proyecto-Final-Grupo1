@@ -3,7 +3,11 @@
    - un objeto JSON:  { "nombre": "Ana", "correo": "ana@correo.com" }
    - un texto simple: "ana@correo.com"
    Siempre devuelve { nombre, correo } o null si no hay sesión. */
-const CLAVE_SESION = "usuarioActivo";
+//const CLAVE_SESION = "usuarioActivo";
+const CLAVE_TOKEN = "tokenActivo";
+
+export const guardarToken = (token) => localStorage.setItem(CLAVE_TOKEN, token);
+export const obtenerToken = () => localStorage.getItem(CLAVE_TOKEN);
 
 function normalizar(crudo) {
     if (!crudo) return null;
@@ -33,7 +37,10 @@ function normalizar(crudo) {
 export const obtenerSesion = () =>
     normalizar(localStorage.getItem(CLAVE_SESION));
 
-export const cerrarSesion = () => localStorage.removeItem(CLAVE_SESION);
+export const cerrarSesion = () => {
+    localStorage.removeItem(CLAVE_SESION);
+    localStorage.removeItem(CLAVE_TOKEN);
+};
 
 // Guarda en la caja "usuarioActivo" quién está usando la página (sin la contraseña).
 // La usan el login y el registro.
