@@ -476,6 +476,7 @@ $("#profileForm").addEventListener("submit", (event) => {
 // Cerrar sesión.
 $("#logoutBtn").addEventListener("click", () => {
     localStorage.removeItem("usuarioActivo");
+    localStorage.removeItem("tokenActivo"); 
     localStorage.removeItem("usuarioMiCancha");
     window.location.href = "inicio_sesion.html";
 });

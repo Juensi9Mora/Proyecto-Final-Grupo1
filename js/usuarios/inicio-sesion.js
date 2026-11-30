@@ -1,59 +1,11 @@
-import {
-    correoYaRegistrado,
-    registrarUsuario,
-    buscarUsuarioPorCorreo,
-    hashearContrasena,
-} from "./validaciones-registro.js";
-import { iniciarSesion } from "../services/sesionService.js";
+import { login } from "../services/apiService.js";
+import { iniciarSesion, guardarToken } from "../services/sesionService.js";
 
-// usuarios pre-almacenados
-const usuariosIniciales = [
-    {
-        nombre: "Administrador",
-        telefono: "3001234567",
-        correo: "admin@micancha.com",
-        contrasena: "Admin12345",
-        rol: "admin",
-    },
-    {
-        nombre: "Usuario Prueba",
-        telefono: "3009876543",
-        correo: "prueba@micancha.com",
-        contrasena: "Prueba12345",
-        rol: "cliente",
-    },
-];
-
-// crea cada usuario solo si todavía no existe
-try {
-    for (const usuario of usuariosIniciales) {
-        if (!correoYaRegistrado(usuario.correo)) {
-            await registrarUsuario(usuario);
-        }
-    }
-} catch (error) {
-    console.error(
-        "No se pudieron crear los usuarios iniciales:",
-        error.message,
-    );
-}
- // Las cuentas creadas antes de existir el rol no lo tienen: se lo ponemos.
-  const usuariosGuardados = JSON.parse(localStorage.getItem("usuariosRegistrados") || "[]");
-
-  const usuariosConRol = usuariosGuardados.map((usuario) => {
-      if (usuario.rol) return usuario; // ya tiene rol: no se toca
-
-      const inicial = usuariosIniciales.find((u) => u.correo === usuario.correo);
-      return { ...usuario, rol: inicial ? inicial.rol : "cliente" };
-  });
-
-  localStorage.setItem("usuariosRegistrados", JSON.stringify(usuariosConRol));
-  
 // Si venía de Reservas, el link "Registrarse" también lleva la nota.
-  const enlaceRegistro = document.getElementById("ir-registro");
-  if (enlaceRegistro && new URLSearchParams(window.location.search).get("volver") === "reservas") {
-      enlaceRegistro.href = "registro.html?volver=reservas";
-  }
+const enlaceRegistro = document.getElementById("ir-registro");
+if (enlaceRegistro && new URLSearchParams(window.location.search).get("volver") === "reservas") {
+    enlaceRegistro.href = "registro.html?volver=reservas";
+}
 
 const formularioLogin = document.getElementById("formulario-login");
 
@@ -81,15 +33,6 @@ function validarLogin(datos) {
     }
 
     return errores;
-}
-
-// busca el usuario en localStorage y compara la contraseña (funcion de autenticación)
-async function autenticar(correo, contrasena) {
-    const usuario = buscarUsuarioPorCorreo(correo);
-    if (!usuario) return null;
-    const hash = await hashearContrasena(contrasena, usuario.sal);
-    if (hash !== usuario.contrasenaHash) return null;
-    return usuario;
 }
 
 // muestra los errores debajo de cada campo
@@ -124,24 +67,33 @@ formularioLogin.addEventListener("submit", async (evento) => {
 
     if (Object.keys(errores).length > 0) return; // campos vacíos → se detiene aquí
 
-    const usuario = await autenticar(datos.correo, datos.contrasena);
-
-    if (!usuario) {
-        mensajeLogin.textContent = "Usuario o contraseña inválidos.";
+    // la autenticación ahora la hace el backend
+    let respuesta;
+    try {
+        respuesta = await login(datos.correo, datos.contrasena);
+    } catch (error) {
+        mensajeLogin.textContent = error.message;
         mensajeLogin.className = "mensaje mensaje-error";
         return;
     }
 
-    iniciarSesion(usuario);
+    guardarToken(respuesta.token);
+    iniciarSesion({
+        id: respuesta.id,
+        nombre: respuesta.nombre,
+        correo: respuesta.email,
+        telefono: respuesta.telefono,
+        rol: respuesta.rol.toLowerCase(),   // el backend devuelve "ADMIN"/"CLIENTE"; tu frontend usa "admin"/"cliente"
+    });
 
-    mensajeLogin.textContent = `¡Bienvenido, ${usuario.nombre}!`;
+    mensajeLogin.textContent = `¡Bienvenido, ${respuesta.nombre}!`;
     mensajeLogin.className = "mensaje mensaje-ok";
 
     // Si venía de Reservas, vuelve a Reservas para terminar; si no, va a su perfil.
-      const volver = new URLSearchParams(window.location.search).get("volver");
-      const destino = volver === "reservas" ? "reservas.html" : "perfil.html";
+    const volver = new URLSearchParams(window.location.search).get("volver");
+    const destino = volver === "reservas" ? "reservas.html" : "perfil.html";
 
-      setTimeout(() => {
-          window.location.href = destino;
-      }, 800);
+    setTimeout(() => {
+        window.location.href = destino;
+    }, 800);
 });

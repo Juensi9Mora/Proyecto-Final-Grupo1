@@ -1,4 +1,6 @@
-import { iniciarSesion } from "../services/sesionService.js";
+//import { iniciarSesion } from "../services/sesionService.js";
+import { iniciarSesion, guardarToken } from "../services/sesionService.js";
+import { registrar, login } from "../services/apiService.js";
 const formulario = document.getElementById("formulario-registro");
 const mensajeRegistro = document.getElementById("mensaje-registro");
 
@@ -122,13 +124,6 @@ function validarRegistro(datos) {
             "Ingresa un teléfono válido, solo números (7 a 15 dígitos).";
     }
 
-    if (!regexCorreo.test(datos.correo)) {
-        errores["correo-registro"] = "Ingresa un correo electrónico válido.";
-    } else if (correoYaRegistrado(datos.correo)) {
-        errores["correo-registro"] =
-            "Este correo ya está registrado. Inicia sesión.";
-    }
-
     if (datos.contrasena.length < 8) {
         errores["contrasena-registro"] =
             "La contraseña debe tener al menos 8 caracteres.";
@@ -185,24 +180,32 @@ if (formulario) {
         if (Object.keys(errores).length > 0) return;
 
         try {
-            const usuario = await registrarUsuario(datos);
-            console.log(JSON.stringify(usuario, null, 2));
+            // 1. Crear la cuenta en el servidor (el backend asigna rol CLIENTE y estado ACTIVO)
+            await registrar(datos);
 
-            // cuando exista el backend, aquí se envía el usuario al servidor en lugar de localStorage
+            // 2. Iniciar sesión con los mismos datos para obtener el token
+            const respuesta = await login(datos.correo, datos.contrasena);
+            guardarToken(respuesta.token);
 
             formulario.reset();
             limpiarEstado();
-            iniciarSesion(usuario);
-            mensajeRegistro.textContent = `¡Bienvenido, ${usuario.nombre}! Listo para jugar.`;
+            iniciarSesion({
+                id: respuesta.id,
+                nombre: respuesta.nombre,
+                correo: respuesta.email,
+                telefono: datos.telefono,
+                rol: respuesta.rol.toLowerCase(),
+            });
+            mensajeRegistro.textContent = `¡Bienvenido, ${respuesta.nombre}! Listo para jugar.`;
             mensajeRegistro.className = "mensaje mensaje-ok";
 
-           // Si venía de Reservas, vuelve a Reservas para terminar; si no, va a su perfil.
-              const volver = new URLSearchParams(window.location.search).get("volver");
-              const destino = volver === "reservas" ? "reservas.html" : "perfil.html";
+            // Si venía de Reservas, vuelve a Reservas para terminar; si no, va a su perfil.
+            const volver = new URLSearchParams(window.location.search).get("volver");
+            const destino = volver === "reservas" ? "reservas.html" : "perfil.html";
 
-              setTimeout(() => {
-                  window.location.href = destino;
-              }, 1500);
+            setTimeout(() => {
+                window.location.href = destino;
+            }, 1500);
         } catch (error) {
             mensajeRegistro.textContent = error.message;
             mensajeRegistro.className = "mensaje mensaje-error";
