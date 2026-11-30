@@ -3,7 +3,7 @@
    - un objeto JSON:  { "nombre": "Ana", "correo": "ana@correo.com" }
    - un texto simple: "ana@correo.com"
    Siempre devuelve { nombre, correo } o null si no hay sesión. */
-//const CLAVE_SESION = "usuarioActivo";
+const CLAVE_SESION = "usuarioActivo";
 const CLAVE_TOKEN = "tokenActivo";
 
 export const guardarToken = (token) => localStorage.setItem(CLAVE_TOKEN, token);
