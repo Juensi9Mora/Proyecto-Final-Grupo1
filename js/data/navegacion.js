@@ -3,7 +3,7 @@ export const menuPrincipal = [
   { id: 'nosotros',         texto: 'Nosotros',  href: 'pages/nosotros.html' },
   { id: 'catalogo-canchas', texto: 'Canchas',  href: 'pages/catalogo-canchas.html' },
   { id: 'contacto',         texto: 'Contacto',  href: 'pages/contacto.html' },
-  { id: 'panel_admin',      texto: 'Administracion',  href: 'pages/panel_admin.html' },
+  { id: 'panel_admin',      texto: 'Administracion',  href: 'pages/panel_admin.html', soloAdmin: true },
   { id: 'reservas',      texto: 'Reservas',  href: 'pages/reservas.html' }
 ];
 
