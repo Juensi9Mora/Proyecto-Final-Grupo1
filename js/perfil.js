@@ -294,11 +294,11 @@ function renderBookings() {
             <div class="booking-info">
             <h3>${escapeHTML(r.court)}</h3>
             <div class="booking-meta">
-                <span>▣ ${formatDate(r.date)}</span>
-                <span>◷ ${escapeHTML(r.time)}</span>
-                <span>⚽ ${escapeHTML(r.sport)}</span>
-                ${isOwner ? `<span>👤 ${escapeHTML(r.client)}</span>` : ""}
-                  ${isOwner && r.phone ? `<span>📞 ${escapeHTML(r.phone)}</span>` : ""}
+                <span><i class="bi bi-calendar3" aria-hidden="true"></i> ${formatDate(r.date)}</span>
+                <span><i class="bi bi-clock" aria-hidden="true"></i> ${escapeHTML(r.time)}</span>
+                <span><i class="bi bi-trophy" aria-hidden="true"></i> ${escapeHTML(r.sport)}</span>
+                ${isOwner ? `<span><i class="bi bi-person" aria-hidden="true"></i> ${escapeHTML(r.client)}</span>` : ""}
+                ${isOwner && r.phone ? `<span><i class="bi bi-telephone" aria-hidden="true"></i> ${escapeHTML(r.phone)}</span>` : ""}
             </div>
             </div>
             <div class="booking-actions">
@@ -347,7 +347,7 @@ function renderQuickList() {
               .map(
                   (item) => `
         <div class="quick-item">
-        <div class="quick-thumb">⚽</div>
+        <div class="quick-thumb"><i class="bi bi-trophy" aria-hidden="true"></i></div>
         <div><strong>${escapeHTML(item.name)}</strong><span>${escapeHTML(item.type)}</span></div>
         </div>`,
               )
@@ -390,7 +390,7 @@ function renderStreak() {
         .map(
             (week) => `
         <div class="week-item ${week.active ? "done" : ""}">
-        <strong>${week.active ? "✓ " : ""}${week.label}</strong>
+        <strong>${week.active ? '<i class="bi bi-check-lg" aria-hidden="true"></i> ' : ""}${week.label}</strong>
         <span>${week.active ? "Reserva completada" : "Sin actividad"}</span>
         </div>`,
         )

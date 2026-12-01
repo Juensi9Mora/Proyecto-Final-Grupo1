@@ -9,6 +9,7 @@
     <link rel="shortcut icon" href="../img/logo-escudo.webp" type="image/webp">
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="../css/perfil.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap"
@@ -23,7 +24,7 @@
         <section class="welcome">
             <div>
                 <p class="eyebrow">TU ESPACIO DEPORTIVO</p>
-                <h1>¡Hola, <span id="welcomeName"></span>! 👋</h1>
+                <h1>¡Hola, <span id="welcomeName"></span>!</h1>
                 <p class="muted">Administra tus reservas y disfruta cada partido.</p>
             </div>
         </section>
@@ -34,7 +35,7 @@
                 <div class="profile-copy">
                     <div class="name-line">
                         <h2 id="profileName"></h2>
-                        <span class="verified">✓ Cuenta activa</span>
+                        <span class="verified"><i class="bi bi-patch-check-fill" aria-hidden="true"></i> Cuenta activa</span>
                     </div>
                     <p id="profileRole" class="muted">Deportista · Cuenta personal</p>
                     <p class="profile-email" id="profileEmail"></p>
@@ -49,17 +50,17 @@
 
         <section class="stats-grid" aria-label="Resumen de actividad">
             <article class="stat-card">
-                <span class="stat-icon green">▣</span>
+                <span class="stat-icon green"><i class="bi bi-calendar-check" aria-hidden="true"></i></span>
                 <p class="stat-label" id="statOneLabel">Reservas realizadas</p>
                 <strong class="stat-number" id="statOne">3</strong>
             </article>
             <article class="stat-card">
-                <span class="stat-icon orange">🔥</span>
+                <span class="stat-icon orange"><i class="bi bi-fire" aria-hidden="true"></i></span>
                 <p class="stat-label">Racha actual</p>
                 <strong class="stat-number"><span id="currentStreak">2</span> <small>semanas</small></strong>
             </article>
             <article class="stat-card">
-                <span class="stat-icon blue">☆</span>
+                <span class="stat-icon blue"><i class="bi bi-star" aria-hidden="true"></i></span>
                 <p class="stat-label" id="statThreeLabel">Canchas favoritas</p>
                 <strong class="stat-number" id="statThree">2</strong>
             </article>
@@ -69,7 +70,7 @@
             <div class="streak-heading">
                 <div>
                     <p class="eyebrow light-eyebrow">CONSTANCIA DEPORTIVA</p>
-                    <h2>Tu racha de reservas <span aria-hidden="true">🔥</span></h2>
+                    <h2>Tu racha de reservas <i class="bi bi-fire" aria-hidden="true"></i></h2>
                     <p id="streakMessage">¡Vas muy bien! Completa una reserva cada semana para mantener tu racha.</p>
                 </div>
                 <div class="streak-number">
@@ -148,7 +149,7 @@
         <form method="dialog" id="profileForm">
             <div class="modal-heading">
                 <h2>Editar perfil</h2>
-                <button class="close-button" value="cancel" formnovalidate aria-label="Cerrar">×</button>
+                <button class="close-button" value="cancel" formnovalidate aria-label="Cerrar"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
             </div>
             <label>Nombre completo<input id="nameInput" required maxlength="60"></label>
             <label>Correo electrónico<input id="emailInput" type="email" required></label>
@@ -167,7 +168,7 @@
         <form method="dialog" id="detailForm">
             <div class="modal-heading">
                 <h2>Detalle de la reserva</h2>
-                <button class="close-button" value="cancel" formnovalidate aria-label="Cerrar">×</button>
+                <button class="close-button" value="cancel" formnovalidate aria-label="Cerrar"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
             </div>
             <dl class="details-list">
                 <div>

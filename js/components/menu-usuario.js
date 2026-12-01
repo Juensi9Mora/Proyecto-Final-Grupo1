@@ -1,4 +1,4 @@
-import { ruta } from '../config/rutas.js';
+import { ruta, paginaActual } from '../config/rutas.js';
 import { obtenerSesion } from '../services/sesionService.js';
 
 /* Iconos con el mismo trazo que el icono de usuario del navbar */
@@ -63,10 +63,12 @@ function contenidoMenu(sesion) {
 export function renderMenuUsuario() {
   const sesion = obtenerSesion();
   const textoAria = sesion ? `Menú de ${sesion.nombre}` : 'Menú de usuario';
+  // en la página de perfil el botón de usuario se marca como activo (naranja), igual que el menú
+  const activo = paginaActual() === 'perfil' ? 'activo' : '';
 
   return `
     <div class="nav-actions">
-      <button type="button" class="login ${sesion ? 'con-sesion' : ''}" id="btnUsuario"
+      <button type="button" class="login ${sesion ? 'con-sesion' : ''} ${activo}" id="btnUsuario"
               aria-haspopup="menu" aria-expanded="false" aria-controls="menuUsuario" aria-label="${esc(textoAria)}">
         ${svg('usuario')}
       </button>

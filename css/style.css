@@ -71,7 +71,7 @@ body .hero-reservas{
 
 /* 3. Estandarizar TODOS los títulos principales (H1) */
 body .hero-catalogo h1,
-body .hero-titulo h1,
+body .hero-nosotros h1,
 body .hero-nosotros-admin h1,
 body .hero-titulo-admin,
 body .hero-titulo-reservas,
@@ -225,9 +225,15 @@ a {
   transition: background 0.2s, border-color 0.2s;
 }
 
-.login:hover { 
-    background: var(--verdeCancha); 
-    border-color: var(--verdeCancha); 
+.login:hover {
+    background: var(--verdeCancha);
+    border-color: var(--verdeCancha);
+}
+
+/* en la página de perfil: anillo naranja, igual que el subrayado del menú activo */
+.login.activo,
+.login.activo:hover {
+    border: 2px solid var(--narajaDeportivo);
 }
 
 .login svg { 
