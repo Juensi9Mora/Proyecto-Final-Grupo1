@@ -167,10 +167,10 @@ a {
 }
 
 .logo-marca {
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
+  width: 52px;
+  height: 52px;
   object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35)); /* lo separa del fondo verde */
 }
 
 .logo-text:hover {
@@ -432,11 +432,26 @@ body .reservas {
   gap: 12px;
 }
 
+/* escudo + "Mi Cancha" en una fila, igual que el navbar */
+.footer-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  text-decoration: none;
+}
+
 .footer-logo img {
   display: block;
-  width: 100px;
-  height: auto;
+  width: 64px;
+  height: 64px;
   object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+}
+
+.footer-logo-text {
+  color: var(--blanco);
+  font-size: 1.4rem;
+  font-weight: 700;
 }
 
 .footer-description {
