@@ -170,7 +170,8 @@ a {
   width: 52px;
   height: 52px;
   object-fit: contain;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35)); /* lo separa del fondo verde */
+  /* sombra oscura alrededor (como el fondo del footer) para que el neón resalte sobre el verde */
+  filter: brightness(1.15) saturate(1.2) drop-shadow(0 0 8px rgba(0, 0, 0, 0.6));
 }
 
 .logo-text:hover {
