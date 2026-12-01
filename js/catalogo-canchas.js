@@ -125,7 +125,8 @@ function obtenerTodasLasCanchas() {
     // Agregar país a las canchas originales sin modificar el array
     let canchasOriginales = canchas.map(cancha => ({
         ...cancha,
-        pais: cancha.ciudad.includes("Perú") ? "Perú" : "Colombia",
+        // el país ya viene en cada cancha (CANCHAS_BASE); si faltara, se asume Colombia
+        pais: cancha.pais || "Colombia",
         subcategoria: cancha.subcategoria || "",
         detalle: cancha.detalle || `Cancha deportiva para practicar ${cancha.deporte} en ${cancha.ciudad}`,
         direccion: cancha.direccion || ""
