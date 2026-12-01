@@ -600,12 +600,81 @@ body .reservas {
   }
 }
 
+/* Footer en tableta: 2 columnas, con la marca ocupando toda la fila de arriba */
+@media (max-width: 900px) {
+  .footer-container {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 24px 20px;
+    padding: 36px 0 24px;
+  }
+
+  .footer-brand {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Footer en celular: centrado y compacto, los enlaces en línea separados por "·" */
 @media (max-width: 550px) {
   .footer-container {
     grid-template-columns: 1fr;
-    gap: 30px;
+    gap: 18px;
+    padding: 26px 0 16px;
+    text-align: center;
   }
-  
+
+  .footer-brand {
+    align-items: center;
+    gap: 6px;
+  }
+
+  .footer-logo img {
+    width: 44px;
+    height: 44px;
+  }
+
+  .footer-logo-text {
+    font-size: 1.15rem;
+  }
+
+  .footer-description {
+    max-width: none;
+  }
+
+  /* títulos pequeños en mayúscula */
+  .footer-column h2 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* los enlaces pasan de ir uno debajo del otro a ir en línea */
+  .footer-column ul,
+  .footer-column address {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 0;
+  }
+
+  /* punto separador entre enlaces: "Nosotros · Preguntas frecuentes · ..." */
+  .footer-column li + li::before,
+  .footer-column a[href^="tel"] + a[href^="tel"]::before {
+    content: "·";
+    margin: 0 8px;
+    color: var(--grisVerdoso);
+  }
+
+  /* en contacto, la ubicación y el correo van cada uno en su propia línea */
+  .footer-column address span,
+  .footer-column address a[href^="mailto"] {
+    flex-basis: 100%;
+  }
+
+  .footer-bottom {
+    padding: 10px 5%;
+  }
+
   .navbar {
     padding: 1rem 4%;
   }
