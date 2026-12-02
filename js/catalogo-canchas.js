@@ -1,5 +1,5 @@
 // Las canchas base viven en el servicio: así el catálogo, el panel y las reservas usan la misma lista
-import { obtenerCanchas, crearId } from "./services/canchasService.js";
+import { obtenerCanchas, CANCHAS_BASE, crearId } from "./services/canchasService.js";
 
 //pendiente aplicar loading="lazy" dado que sea mejor que la opcion anterior respectivo a la seguridad de la pagina
 // Crear listas por cancha
@@ -58,8 +58,17 @@ const filtroPais = document.getElementById("filtro-pais");
 const contenedorFiltroSubcategoria = document.getElementById("contenedor-filtro-subcategoria");
 const filtroSubcategoria = document.getElementById("filtro-subcategoria");
 
+// Optimiza las URLs de Cloudinary para que carguen más rápido sin perder calidad
+function optimizarImagen(url) {
+    if (typeof url === "string" && url.includes("res.cloudinary.com") && url.includes("/upload/") && !url.includes("f_auto")) {
+        return url.replace("/upload/", "/upload/f_auto,q_auto,w_600/");
+    }
+    return url;
+}
+
 // Carga dinámicamente las categorías disponibles desde el catálogo unificado (nube + base)
 function cargarFiltroDeportes() {
+    const valorPrevio = filtroDeporte.value;
     // 1. Extraer deportes únicos desde canchasCatalogo y ordenarlos alfabéticamente
     const deportes = [...new Set(canchasCatalogo.map(c => c.categoria).filter(Boolean))]
         .sort((a, b) => a.localeCompare(b, "es"));
@@ -69,6 +78,7 @@ function cargarFiltroDeportes() {
     deportes.forEach(deporte => {
         filtroDeporte.insertAdjacentHTML("beforeend", `<option value="${deporte}">${deporte}</option>`);
     });
+    if (valorPrevio) filtroDeporte.value = valorPrevio;
 }
 
 function actualizarFiltroSubcategorias() {
@@ -116,16 +126,20 @@ function crearTarjeta(cancha) {
     const direccion = String(cancha.direccion || "").trim() || "Dirección no registrada";
     // Se agrega ciudad y país a la búsqueda para evitar ubicaciones ambiguas.
     const ubicacionCompleta = `${direccion}, ${cancha.ciudad}, ${cancha.pais}`;
-    const mapa = `https://www.google.com/maps?q=${encodeURIComponent(ubicacionCompleta)}&output=embed`;
+    // Si viene direccionUrl válida desde Aiven.io se reutiliza; si no, se arma la búsqueda en Google Maps
+    const mapa = (cancha.direccionUrl && cancha.direccionUrl.startsWith("http"))
+        ? `${cancha.direccionUrl}${cancha.direccionUrl.includes("?") ? "&" : "?"}output=embed`
+        : `https://maps.google.com/maps?q=${encodeURIComponent(ubicacionCompleta)}&output=embed`;
     // Usa el ID numérico si viene de la base de datos en la nube, o el ID generado si es cancha base
     const idCancha = cancha.origen === "backend" ? cancha.id : crearId(cancha.nombre, cancha.ciudad);
+    const imagenOptimizada = optimizarImagen(cancha.imagen);
 
     return `
         <div class="letter-card">
             <div class="card-inner">
                 <div class="card-front">
                     <div class="card-foto-caja">
-                        <img src="${cancha.imagen}" alt="Cancha de ${cancha.categoria}" class="card-foto" loading="lazy">
+                        <img src="${imagenOptimizada}" alt="Cancha de ${cancha.categoria}" class="card-foto" loading="lazy">
                         <span class="etiqueta">${categoriaCompleta}</span>
                     </div>
                     <div class="card-datos">
@@ -140,8 +154,9 @@ function crearTarjeta(cancha) {
                 <div class="card-back">
                     <h3 class="back-nombre">${cancha.nombre}</h3>
                     <p class="detalle">${cancha.detalle || "Cancha deportiva disponible para reservar."}</p>
+                    <!-- El mapa usa data-src para cargarse solo cuando el usuario voltea la tarjeta -->
                     <iframe class="mapa-cancha" title="Mapa de ubicación de ${cancha.nombre}"
-                        src="${mapa}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+                        data-src="${mapa}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
                         allowfullscreen></iframe>
                     <div class="direccion-cancha">
                         <p class="direccion-cancha">${direccion}</p>
@@ -221,12 +236,24 @@ galeria.addEventListener("click", (evento) => {
     if (!yaEstabaSeleccionada) {
         tarjeta.classList.add("seleccionada", "flipped");
         galeria.classList.add("hay-seleccion");
+
+        // Carga el iframe del mapa únicamente cuando la tarjeta gira por primera vez
+        const iframe = tarjeta.querySelector("iframe[data-src]");
+        if (iframe && !iframe.src) {
+            iframe.src = iframe.dataset.src;
+        }
     }
 });
 
-// Inicializa el catálogo consultando primero el backend en Fly.io + canchas base
+// Inicializa el catálogo pintando primero las canchas base al instante y luego sincronizando Fly.io
 async function inicializarCatalogo() {
-    galeria.innerHTML = '<p class="cargando">Cargando canchas disponibles...</p>';
+    // 1. Pintado inmediato con las canchas locales para evitar espera en blanco
+    canchasCatalogo = Array.isArray(CANCHAS_BASE) ? [...CANCHAS_BASE] : [];
+    cargarFiltroDeportes();
+    actualizarFiltroSubcategorias();
+    mostrarCanchas();
+
+    // 2. Sincronización en segundo plano con las canchas activas de Fly.io + Aiven.io
     canchasCatalogo = await obtenerCanchas();
     cargarFiltroDeportes();
     actualizarFiltroSubcategorias();
