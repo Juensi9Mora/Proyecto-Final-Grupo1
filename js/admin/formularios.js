@@ -2,7 +2,7 @@ import { Cancha } from "./cancha.js";
 import { CANCHAS_BASE } from "../services/canchasService.js";
 import { capturarDatos, validarCancha, mostrarErrores, limpiarErrores } from "./validaciones-formulario-admin.js";
 import { crearCanchaApi, actualizarCanchaApi  } from "../services/apiService.js";
-import { subirImagen } from "../services/imagnesService.js"
+import { subirImagen } from "../services/imagenesService.js"
 
 const MONEDAS = { Colombia: "COP", Peru: "PEN" };
 let formularioInicial = document.getElementById("formulario-inicial");
