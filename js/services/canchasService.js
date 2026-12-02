@@ -11,6 +11,14 @@ function img(id, ancho) {
     return `${CLOUDINARY}/f_auto,q_auto,w_${ancho}/${id}`;
 }
 
+/* Optimiza automáticamente las imágenes de Cloudinary que vienen desde Aiven.io */
+function optimizarUrlImagen(url) {
+    if (!url || !url.includes("res.cloudinary.com") || url.includes("f_auto")) {
+        return url;
+    }
+    return url.replace("/upload/", `/upload/f_auto,q_auto,w_${ANCHO_FOTO}/`);
+}
+
 /* SERVICIO DE CANCHAS: fuente única de canchas para el catálogo, el panel y las reservas */
 // const CLAVE_ADMIN = "canchasMiCancha";
 
@@ -85,7 +93,13 @@ function desdeBase(c) {
         origen: "base"
     };
 }
-  //manejar desde la API
+
+/* Entrega las canchas base al instante (0 ms) para pintar la interfaz sin esperar la red */
+export function obtenerCanchasBase() {
+    return CANCHAS_BASE.map(desdeBase);
+}
+
+//manejar desde la API
 export async function cargarCanchasApi(soloActivas = true) {
     try {
         const ruta = soloActivas ? `${API_URL}/canchas/activas` : `${API_URL}/canchas`;
@@ -106,7 +120,7 @@ export async function cargarCanchasApi(soloActivas = true) {
                 subcategoria: "",
                 moneda: monedaDe(pais),
                 valor: Number(c.precioHora),
-                imagen: c.imagenUrl,
+                imagen: optimizarUrlImagen(c.imagenUrl),
                 direccion: c.direccion,
                 direccionUrl: c.direccionUrl,
                 detalle: c.descripcion,
@@ -121,8 +135,11 @@ export async function cargarCanchasApi(soloActivas = true) {
 }
 
 export async function obtenerCanchas() {
-    const canchasNube = await cargarCanchasApi(true);
-    return [...canchasNube, ...CANCHAS_BASE.map(desdeBase)];
+    const nube = await cargarCanchasApi(true);
+    const base = obtenerCanchasBase();
+    const clavesNube = new Set(nube.map(c => `${c.nombre.toLowerCase()}|${c.ciudad.toLowerCase()}`));
+    const baseSinDuplicados = base.filter(b => !clavesNube.has(`${b.nombre.toLowerCase()}|${b.ciudad.toLowerCase()}`));
+    return [...nube, ...baseSinDuplicados];
 }
 
 // Desde MySQL local
