@@ -1,28 +1,57 @@
-import { cargarCanchasApi } from "../services/canchasService.js";
-import { actualizarCanchaApi, eliminarCanchaApi } from "../services/apiService.js";
+import {
+    listarCanchasActivas,
+    crearCancha,
+    actualizarCancha,
+    eliminarCancha
+} from "../services/apiService.js";
 
 /* CLASE ADMINISTRADOR */
 export class Administrador {
     constructor(listado) {
-        // Arreglo en memoria sincronizado con el servidor (reemplaza el antiguo localStorage)
         this.canchas = [];
         this.listado = listado;
-        // Carga inicial desde Fly.io / Aiven.io al instanciar el panel
-        this.cargarDesdeServidor();
     }
 
-    // Consulta todas las canchas del backend (incluyendo las inactivas para gestionarlas en el panel)
-    async cargarDesdeServidor() {
-        this.listado.innerHTML = "<p>Cargando canchas desde el servidor...</p>";
-        this.canchas = await cargarCanchasApi(false);
-        this.mostrar();
+    async cargarDesdeBackend() {
+        try {
+            const lista = await listarCanchasActivas();
+            this.canchas = lista.map((c) => {
+                // Separar categoría y subcategoría si viene en formato "Fútbol - Fútbol 5"
+                let categoria = c.categoria || "";
+                let subcategoria = "";
+                if (categoria.includes(" - ")) {
+                    const partes = categoria.split(" - ");
+                    categoria = partes[0];
+                    subcategoria = partes[1];
+                }
+
+                return {
+                    id: c.id,
+                    nombre: c.nombre,
+                    pais: c.pais,
+                    ciudad: c.ciudad,
+                    categoria,
+                    subcategoria,
+                    moneda: c.pais === "Peru" || c.pais === "Perú" ? "PEN" : "COP",
+                    valor: c.precioHora,
+                    imagen: c.imagenUrl,
+                    detalle: c.descripcion,
+                    direccion: c.direccion,
+                    direccionUrl: c.direccionUrl,
+                    activa: c.estado === "ACTIVA"
+                };
+            });
+            this.mostrar();
+        } catch (error) {
+            console.error("Error al cargar canchas:", error);
+            this.listado.innerHTML = `<p>No hay canchas registradas.</p>`;
+        }
     }
 
     mostrar() {
         let filas = "";
         // Recorrer las canchas con forEach.
         this.canchas.forEach((c, i) => {
-            // Construye la etiqueta completa de categoría (añade subcategoría si es Fútbol)
             const categoriaCompleta = c.categoria === "Fútbol" && c.subcategoria
                 ? `${c.categoria} - ${c.subcategoria}`
                 : c.categoria;
@@ -68,36 +97,52 @@ export class Administrador {
                 </thead>
                 <tbody>${filas}</tbody>
             </table>
-        ` : "<p>No hay canchas registradas en la base de datos.</p>";
+        ` : "<p>No hay canchas registradas.</p>";
     }
 
-    // Elimina la cancha seleccionada en la base de datos (DELETE) y refresca la tabla
-    async eliminar(i) {
-        const cancha = this.canchas[i];
-        if (!cancha) return;
-        await eliminarCanchaApi(cancha.id);
-        await this.cargarDesdeServidor();
-    }
+    // Convierte los datos del frontend al formato esperado por CanchaDTO en el backend
+    mapearADTO(cancha) {
+        const categoriaFinal = cancha.categoria === "Fútbol" && cancha.subcategoria
+            ? `${cancha.categoria} - ${cancha.subcategoria}`
+            : cancha.categoria;
 
-    // Alterna entre ACTIVA e INACTIVA en el backend (PUT) y vuelve a renderizar el listado
-    async cambiarEstado(i) {
-        const cancha = this.canchas[i];
-        if (!cancha) return;
-        const nuevoEstado = cancha.activa ? "INACTIVA" : "ACTIVA";
-
-        await actualizarCanchaApi(cancha.id, {
+        return {
             nombre: cancha.nombre,
-            imagenUrl: cancha.imagen,
-            descripcion: cancha.detalle,
-            direccion: cancha.direccion,
-            direccionUrl: cancha.direccionUrl || `https://www.google.com/maps?q=${encodeURIComponent(cancha.direccion)}`,
+            imagenUrl: cancha.imagen || cancha.imagenUrl,
+            descripcion: cancha.detalle || cancha.descripcion || "Sin descripción",
+            direccion: cancha.direccion || "Sin dirección",
+            direccionUrl: cancha.direccionUrl || `https://www.google.com/maps?q=${encodeURIComponent(cancha.direccion || cancha.ciudad)}`,
             pais: cancha.pais,
             ciudad: cancha.ciudad,
-            categoria: cancha.categoria,
-            precioHora: Number(cancha.valor),
-            estado: nuevoEstado
-        });
+            categoria: categoriaFinal,
+            precioHora: Number(cancha.valor || cancha.precioHora),
+            estado: cancha.activa === false ? "INACTIVA" : "ACTIVA"
+        };
+    }
 
-        await this.cargarDesdeServidor();
+    async guardarCancha(cancha, edicion) {
+        const payload = this.mapearADTO(cancha);
+
+        if (edicion === -1) {
+            await crearCancha(payload);
+        } else {
+            const idReal = this.canchas[edicion].id;
+            await actualizarCancha(idReal, payload);
+        }
+
+        await this.cargarDesdeBackend();
+    }
+
+    async eliminar(i) {
+        const idReal = this.canchas[i].id;
+        await eliminarCancha(idReal);
+        await this.cargarDesdeBackend();
+    }
+
+    async cambiarEstado(i) {
+        const canchaActual = this.canchas[i];
+        const nuevoEstado = canchaActual.activa ? "INACTIVA" : "ACTIVA";
+        await actualizarCancha(canchaActual.id, { estado: nuevoEstado });
+        await this.cargarDesdeBackend();
     }
 }

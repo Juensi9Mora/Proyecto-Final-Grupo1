@@ -1,7 +1,9 @@
 import { Cancha } from "./cancha.js";
 import { CANCHAS_BASE } from "../services/canchasService.js";
+import { crearCancha, actualizarCancha } from "../services/apiService.js";
+import { subirImagen } from "../services/imagenesService.js";
 import { capturarDatos, validarCancha, mostrarErrores, limpiarErrores } from "./validaciones-formulario-admin.js";
-import { crearCanchaApi, actualizarCanchaApi } from "../services/apiService.js";
+
 
 const MONEDAS = { Colombia: "COP", Peru: "PEN" };
 let formularioInicial = document.getElementById("formulario-inicial");
@@ -87,7 +89,7 @@ function limpiar() {
 
     vista.hidden = true;
     vista.removeAttribute("src");
-    ocultarMapaAdmin();
+    //ocultarMapaAdmin();
     seccion.hidden = true;
     imagen.required = true;
     edicion = -1;
@@ -99,19 +101,18 @@ export function cargarCancha(cancha, indice) {
     nombre.value = cancha.nombre;
     detalle.value = cancha.detalle || "";
     direccion.value = cancha.direccion || "";
-    pais.value = cancha.pais;
+    pais.value = cancha.pais === "Perú" ? "Peru" : cancha.pais;
     actualizarCiudades();
     ciudad.value = cancha.ciudad;
     categoria.value = cancha.categoria;
     actualizarSubcategorias();
     subcategoria.value = cancha.subcategoria || "";
     valor.value = cancha.valor;
-    if (direccion.value) actualizarMapaAdmin();
+    if (direccion.value) mostrarMapaAdmin(direccion.value);
     else ocultarMapaAdmin();
-    imagen.required = true;
-    imagen.value = cancha.imagen || "";
+    imagen.required = false;
     vista.src = cancha.imagen;
-    vista.hidden = !cancha.imagen;
+    vista.hidden = false;
     titulo.textContent = "Actualizar cancha";
     guardar.textContent = "Guardar cambios";
     seccion.hidden = false;
@@ -131,6 +132,7 @@ function ocultarMapaAdmin() {
     estadoMapaAdmin.textContent = "La ubicación se actualizará con la dirección ingresada.";
 }
 
+/*
 async function actualizarMapaAdmin() {
     const texto = direccion.value.trim();
 
@@ -192,7 +194,7 @@ async function geocodificarDireccion(direccion, ciudad, pais) {
     const normalizar = (texto) =>
         String(texto || "")
             .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[̀-ͯ]/g, "")
             .toLowerCase()
             .trim();
 
@@ -220,18 +222,18 @@ async function geocodificarDireccion(direccion, ciudad, pais) {
             datosUbicacion.includes(ciudadBuscada)
         );
     }) || null;
-}
+}*/
 
 export function iniciarFormularios(administrador) {
     pais.addEventListener("change", () => {
         actualizarCiudades();
-        ocultarMapaAdmin();
+        //ocultarMapaAdmin();
     });
 
     // La vista previa del mapa se actualiza al salir del campo de dirección.
-    direccion.addEventListener("blur", actualizarMapaAdmin);
-    direccion.addEventListener("change", actualizarMapaAdmin);
-    ciudad.addEventListener("change", actualizarMapaAdmin);
+    //direccion.addEventListener("blur", actualizarMapaAdmin);
+    //direccion.addEventListener("change", actualizarMapaAdmin);
+    //ciudad.addEventListener("change", actualizarMapaAdmin);
 
     categoria.addEventListener("change", () => {
         actualizarSubcategorias();
@@ -250,26 +252,25 @@ export function iniciarFormularios(administrador) {
     });
 
     function previsualizarImagen(campo, previsualizacion) {
-        const url = campo.value.trim();
+        let archivo = campo.files[0];
 
-        if (!url || !/^https?:\/\/.+/i.test(url)) {
-            previsualizacion.hidden = true;
-            previsualizacion.removeAttribute("src");
+        if (!archivo) return;
+        if (!archivo.type.startsWith("image/")) {
+            alert("Selecciona una imagen válida.");
+            campo.value = "";
             return;
         }
 
-        previsualizacion.onerror = () => {
-            previsualizacion.hidden = true;
-            previsualizacion.removeAttribute("src");
+        let lector = new FileReader();
+        lector.onload = function () {
+
+            previsualizacion.src = lector.result;
+            previsualizacion.hidden = false;
         };
 
-        previsualizacion.src = url;
-        previsualizacion.hidden = false;
+        lector.readAsDataURL(archivo);
     }
 
-    imagen.addEventListener("input", () =>
-        previsualizarImagen(imagen, vista)
-    );
     imagen.addEventListener("change", () =>
         previsualizarImagen(imagen, vista)
     );
@@ -277,72 +278,83 @@ export function iniciarFormularios(administrador) {
     formulario.addEventListener("submit", async (evento) => {
         evento.preventDefault();
 
+        // Validaciones locales antes de consultar el servicio de geocodificación.
         let datos = capturarDatos();
         let errores = validarCancha(datos);
+        if (edicion !== -1 && !datos.imagen) delete errores.imagen;
         mostrarErrores(errores);
         if (Object.keys(errores).length > 0) return;
 
         guardar.disabled = true;
-        const textoOriginal = guardar.textContent;
-        guardar.textContent = "Guardando...";
 
         try {
+            // Guardar los datos directamente en el backend.
             await procesarGuardado(datos);
         } catch (error) {
             console.error("Error al guardar la cancha:", error);
-            alert(error.message || "No se pudo guardar la cancha.");
+            alert(error.message || "Ocurrió un error al guardar la cancha.");
         } finally {
             guardar.disabled = false;
-            guardar.textContent = textoOriginal;
         }
     });
 
     async function procesarGuardado(datos) {
-        const paisNormalizado = datos.pais === "Peru" ? "Perú" : datos.pais;
-        const ubicacionQuery = `${datos.direccion}, ${datos.ciudad}, ${paisNormalizado}`;
-        const direccionUrl = `https://www.google.com/maps?q=${encodeURIComponent(ubicacionQuery)}`;
+        const categoriaFinal = datos.categoria === "Fútbol" && datos.subcategoria
+            ? `${datos.categoria} - ${datos.subcategoria}`
+            : datos.categoria;
+
+        const direccionUrlGenerada = `https://www.google.com/maps?q=${encodeURIComponent(`${datos.direccion}, ${datos.ciudad}, ${datos.pais}`)}`;
 
         if (edicion === -1) {
-            // Envía el JSON al backend en Fly.io con la URL directa de la imagen
-            await crearCanchaApi({
-                nombre: datos.nombre,
-                imagenUrl: datos.imagen,
-                descripcion: datos.detalle || `Cancha deportiva de ${datos.categoria} en ${datos.ciudad}`,
-                direccion: datos.direccion,
-                direccionUrl,
-                pais: paisNormalizado,
-                ciudad: datos.ciudad,
-                categoria: datos.categoria,
-                precioHora: Number(datos.valor)
-            });
-
-            alert("Cancha registrada correctamente.");
-            await administrador.cargarDesdeServidor();
-            nombreInicial.value = datos.nombre;
-            limpiar();
+            try {
+                const imagenUrl = await subirImagen(datos.imagen);
+                await crearCancha({
+                    nombre: datos.nombre,
+                    imagenUrl,
+                    descripcion: datos.detalle || `Cancha deportiva de ${datos.categoria} en ${datos.ciudad}`,
+                    direccion: datos.direccion,
+                    direccionUrl: direccionUrlGenerada,
+                    pais: datos.pais,
+                    ciudad: datos.ciudad,
+                    categoria: categoriaFinal,
+                    precioHora: datos.valor
+                });
+                await administrador.cargarDesdeBackend();
+                alert("Cancha registrada correctamente.");
+                nombreInicial.value = datos.nombre;
+                limpiar();
+            } catch (error) {
+                alert(error.message);
+            }
             return;
         }
 
-        // Edición de una cancha existente (edicion !== -1)
+        // Edición de cancha existente en el backend
         const canchaAnterior = administrador.canchas[edicion];
-        const activa = canchaAnterior ? canchaAnterior.activa : true;
-        const imagenUrl = datos.imagen || (canchaAnterior ? canchaAnterior.imagen : "");
 
-        await actualizarCanchaApi(canchaAnterior.id, {
+        // Mantener la imagen anterior cuando se edita.
+        let imagenUrlActualizada = canchaAnterior.imagen;
+
+        // Si se seleccionó una imagen nueva, subirla.
+        if (datos.imagen) {
+            imagenUrlActualizada = await subirImagen(datos.imagen);
+        }
+
+        await actualizarCancha(canchaAnterior.id, {
             nombre: datos.nombre,
-            imagenUrl,
+            imagenUrl: imagenUrlActualizada,
             descripcion: datos.detalle || `Cancha deportiva de ${datos.categoria} en ${datos.ciudad}`,
             direccion: datos.direccion,
-            direccionUrl,
-            pais: paisNormalizado,
+            direccionUrl: direccionUrlGenerada,
+            pais: datos.pais,
             ciudad: datos.ciudad,
-            categoria: datos.categoria,
-            precioHora: Number(datos.valor),
-            estado: activa ? "ACTIVA" : "INACTIVA"
+            categoria: categoriaFinal,
+            precioHora: datos.valor,
+            estado: canchaAnterior.activa ? "ACTIVA" : "INACTIVA"
         });
 
+        await administrador.cargarDesdeBackend();
         alert("Cancha actualizada correctamente.");
-        await administrador.cargarDesdeServidor();
         nombreInicial.value = datos.nombre;
         limpiar();
     }
@@ -353,198 +365,3 @@ export function iniciarFormularios(administrador) {
     actualizarCiudades();
     actualizarSubcategorias();
 }
-
-//     formulario.addEventListener("submit", async (evento) => {
-//         evento.preventDefault();
-
-//         / Validaciones locales antes de consultar el servicio de geocodificación.
-//         let datos = capturarDatos();
-//         let errores = validarCancha(datos);
-//         if (edicion !== -1 && !datos.imagen) delete errores.imagen;
-//         mostrarErrores(errores);
-//         if (Object.keys(errores).length > 0) return;
-
-//         guardar.disabled = true;
-
-//         / Geocodifica la dirección y comprueba que pertenezca a la ciudad y país seleccionados.
-//         try {
-//             const resultado = await geocodificarDireccion(
-//                 datos.direccion,
-//                 datos.ciudad,
-//                 datos.pais
-//             );
-
-//             if (!resultado) {
-//                 mostrarErrores({
-//                     direccion:
-//                         `La dirección no coincide con ${datos.ciudad}, ${datos.pais}. Verifica la dirección ingresada.`
-//                 });
-//                 return;
-
-//             }
-//             // Mostrar ubicación encontrada.
-//             mostrarMapaAdmin(
-//                 resultado.display_name || datos.direccion
-//             );
-
-//             // Guardar los datos.
-//             await procesarGuardado(datos, resultado);
-
-//         } catch (error) {
-//             console.error(
-//                 "Error al guardar la cancha:",
-//                 error
-//             );
-
-//             mostrarErrores({
-//                 direccion:
-//                     "No fue posible validar la dirección. Comprueba tu conexión e inténtalo nuevamente."
-//             });
-
-//         } finally {
-//             guardar.disabled = false;
-//         }
-
-//     });
-
-//     async function procesarGuardado(datos, ubicacionEncontrada) {
-//         const canchaAnterior = edicion === -1 ? null : administrador.canchas[edicion];
-//         const activa = canchaAnterior ? canchaAnterior.activa : true;
-//         let imagenGuardada = canchaAnterior ? canchaAnterior.imagen : "";
-
-//         if (datos.imagen) {
-//             imagenGuardada = await new Promise((resolve, reject) => {
-//                 const lector = new FileReader();
-//                 lector.onload = () => resolve(lector.result);
-//                 lector.onerror = () => reject(new Error("No se pudo leer la imagen."));
-//                 lector.readAsDataURL(datos.imagen);
-//             });
-//         }
-
-//         const paisNormalizado = datos.pais === "Peru" ? "Perú" : datos.pais;
-//         const urlMapa = `https://google.com{encodeURIComponent(ubicacionEncontrada?.display_name || datos.direccion)}`;
-
-//         const payloadDto = {
-//             nombre: datos.nombre,
-//             imagenUrl: imagenGuardada,
-//             descripcion: datos.detalle || `Cancha deportiva de ${datos.categoria} en ${datos.ciudad}`,
-//             direccion: datos.direccion,
-//             direccionUrl: urlMapa,
-//             pais: paisNormalizado,
-//             ciudad: datos.ciudad,
-//             categoria: datos.categoria,
-//             precioHora: Number(datos.valor),
-//             estado: activa ? "ACTIVA" : "INACTIVA"
-//         };
-
-//         if (edicion === -1) {
-//             await crearCanchaApi(payloadDto);
-//         } else {
-//             await actualizarCanchaApi(canchaAnterior.id, payloadDto);
-//         }
-
-//         await administrador.cargarDesdeServidor();
-//         nombreInicial.value = datos.nombre;
-//         limpiar();
-//     }
-// }
-
-//     async function procesarGuardado(datos, ubicacionEncontrada) {
-
-//         const canchaAnterior =
-//             edicion === -1
-//                 /? null
-//                 : administrador.canchas[edicion];
-
-//         const activa = canchaAnterior
-//             /? canchaAnterior.activa
-//             : true;
-
-//         // Mantener la imagen anterior cuando se edita.
-//         const imagenActual = canchaAnterior
-//             /? canchaAnterior.imagen
-//             : "../img/Cancha-Futbol.webp";
-
-//         let imagenGuardada = imagenActual;
-
-//         // Si se seleccionó una imagen nueva, leerla.
-//         if (datos.imagen) {
-
-//             imagenGuardada = await new Promise((resolve, reject) => {
-
-//                 const lector = new FileReader();
-//                 lector.onload = () => resolve(lector.result);
-//                 lector.onerror = () =>
-//                     reject(new Error("No se pudo leer la imagen."));
-//                 lector.readAsDataURL(datos.imagen);
-//             });
-
-//         }
-
-//         / Conservar la imagen de deporte anterior.
-//         const balonGuardado =
-//             canchaAnterior?.balon || "../img/Balon-2.webp";
-
-//         / Crear el objeto de la cancha con todos los datos.
-//         const cancha = new Cancha(
-//             datos.nombre,
-//             datos.pais,
-//             datos.ciudad,
-//             datos.categoria,
-//             MONEDAS[datos.pais],
-//             datos.valor,
-//             imagenGuardada,
-//             balonGuardado,
-//             datos.detalle,
-//             activa,
-//             datos.categoria === "Fútbol"
-//                 /? datos.subcategoria
-//                 : "",
-//             datos.direccion
-//         );
-
-//         / Guardar o actualizar.
-//         administrador.guardarCancha(cancha, edicion);
-
-//         console.log(
-//             "Cancha guardada:",
-//             JSON.stringify(
-//                 administrador.canchas.map(
-//                     ({ imagen, ...datos }) => datos
-//                 ),
-//                 null,
-//                 2
-//             )
-//         );
-
-//         nombreInicial.value = cancha.nombre;
-//         limpiar();
-
-//     }
-
-//     cancelar.addEventListener("click", limpiar);
-
-//     cargarCategorias();
-//     actualizarCiudades();
-//     actualizarSubcategorias();
-// }
-
-// Dentro de procesarGuardado(datos, ubicacionEncontrada):
-// const payloadDto = {
-//     nombre: datos.nombre,
-//     imagenUrl: imagenGuardada, // Asegúrate que CanchaEntity soporte TEXT si envías DataURL
-//     descripcion: datos.detalle || `Cancha de ${datos.categoria} en ${datos.ciudad}`,
-//     direccion: datos.direccion,
-//     direccionUrl: `https://google.com{encodeURIComponent(ubicacionEncontrada?.display_name || datos.direccion)}`,
-//     pais: paisNormalizado,
-//     ciudad: datos.ciudad,
-//     categoria: datos.categoria,
-//     precioHora: Number(datos.valor),
-//     estado: activa ? "ACTIVA" : "INACTIVA"
-// };
-
-// if (edicion === -1) {
-//     await crearCanchaApi(payloadDto);
-// } else {
-//     await actualizarCanchaApi(canchaAnterior.id, payloadDto);
-// }

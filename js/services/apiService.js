@@ -1,8 +1,6 @@
 /* SERVICIO API: único lugar donde el frontend habla con el backend */
+export const API_URL = "https://proyecto-final-grupo1-backend.fly.dev/mi-cancha/api"; 
 import { obtenerToken, cerrarSesion } from "./sesionService.js";
-
-// context-path del backend (application.properties) + puerto; ajusta el puerto si no es 8080
-export const API_URL = "https://proyecto-final-grupo1-backend.fly.dev/mi-cancha/api";
 
 const MENSAJES_POR_ESTADO = {
     400: "Revisa los datos ingresados.",
@@ -47,7 +45,7 @@ async function peticion(ruta, { metodo = "GET", cuerpo, conToken = false } = {})
         let mensaje = MENSAJES_POR_ESTADO[respuesta.status] || "Ocurrió un error inesperado.";
         try {
             const datos = await respuesta.json();
-            if (datos.message) mensaje = datos.message;
+            if (datos.message || datos.detail) mensaje = datos.message || datos.detail;
         } catch { /* la respuesta no trae JSON */ }
 
         throw new ErrorApi(mensaje, respuesta.status);
@@ -78,35 +76,23 @@ export const registrar = (datos) =>
 /* ---------- Ruta protegida (solo ADMIN) para demostrar el token ---------- */
 export const listarUsuarios = () => peticion("/usuarios", { conToken: true });
 
-/* ---------- Canchas ---------- */
-export const listarCanchasApi = () => peticion("/canchas");
+/* ---------- Canchas (Público y Admin) ---------- */
+export const listarCanchasActivas = () => peticion("/canchas/activas");
 
-export const crearCanchaApi = (canchaDto) =>
-    peticion("/canchas", {
+export const listarTodasLasCanchas = () => peticion("/canchas", { conToken: true });
+
+export const crearCancha = (datos) =>
+    peticion("/canchas", { metodo: "POST", cuerpo: datos, conToken: true });
+
+export const actualizarCancha = (id, datos) =>
+    peticion(`/canchas/${id}`, { metodo: "PUT", cuerpo: datos, conToken: true });
+
+export const eliminarCancha = (id) =>
+    peticion(`/canchas/${id}`, { metodo: "DELETE", conToken: true });
+
+export const crearReservaApi = (cuerpo, usuarioId) =>
+    peticion(`/reservas?usuarioId=${encodeURIComponent(usuarioId)}`, {
         metodo: "POST",
-        cuerpo: canchaDto,
-        conToken: true,
-    });
-
-export const actualizarCanchaApi = (id, canchaDto) =>
-    peticion(`/canchas/${id}`, {
-        metodo: "PUT",
-        cuerpo: canchaDto,
-        conToken: true,
-    });
-
-export const eliminarCanchaApi = (id) =>
-    peticion(`/canchas/${id}`, {
-        metodo: "DELETE",
-        conToken: true,
-    });
-
-   /* ---------- Reservas ---------- */
-export const listarReservasApi = () => peticion("/reservas");
-
-export const crearReservaApi = (reservaDto) =>
-    peticion("/reservas", {
-        metodo: "POST",
-        cuerpo: reservaDto,
+        cuerpo,
         conToken: true,
     });
