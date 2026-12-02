@@ -77,3 +77,33 @@ export const registrar = (datos) =>
 
 /* ---------- Ruta protegida (solo ADMIN) para demostrar el token ---------- */
 export const listarUsuarios = () => peticion("/usuarios", { conToken: true });
+
+/* ---------- Canchas ---------- */
+export const listarCanchasApi = () => peticion("/canchas");
+
+export const crearCanchaApi = (canchaDto) =>
+    peticion("/canchas", {
+        metodo: "POST",
+        cuerpo: canchaDto,
+        conToken: true,
+    });
+
+export const actualizarCanchaApi = (id, canchaDto) =>
+    peticion(`/canchas/${id}`, {
+        metodo: "PUT",
+        cuerpo: canchaDto,
+        conToken: true,
+    });
+
+export const eliminarCanchaApi = (id) =>
+    peticion(`/canchas/${id}`, {
+        metodo: "DELETE",
+        conToken: true,
+    });
+
+    export const crearReservaApi = (reservaDto) =>
+    peticion("/reservas", {
+        metodo: "POST",
+        cuerpo: reservaDto,
+        conToken: true,
+    });

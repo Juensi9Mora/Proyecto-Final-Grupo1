@@ -1,5 +1,5 @@
 // Las canchas base viven en el servicio: así el catálogo, el panel y las reservas usan la misma lista
-import { CANCHAS_BASE as canchas, crearId } from "./services/canchasService.js";
+import { obtenerCanchas, crearId } from "./services/canchasService.js";
 
 //pendiente aplicar loading="lazy" dado que sea mejor que la opcion anterior respectivo a la seguridad de la pagina
 // Crear listas por cancha
@@ -42,11 +42,9 @@ const categoriasFutbol = [
     "Fútbol 11"
 ];
 
-// Se visualizo 4 tarjetas por página (2 x 2, como en el boceto de figma)
-// pero el resultado final no queda bien revisar que cubra 3 por linea o revisar desde otro dispositivo
-// la vista desde el celular se sigue viendo muy grande :/
 const POR_PAGINA = 6;
 let paginaActual = 1;
+let canchasCatalogo = []; // Estado cargado desde Fly.io + base
 
 // Para los filtros y funcion de pasar de pagina se ejecuta con get desde elementos del HTML
 const galeria = document.getElementById("galeria-canchas");
@@ -57,101 +55,40 @@ const btnSiguiente = document.getElementById("btn-siguiente");
 const btnLimpiar = document.getElementById("btn-limpiar");
 const filtroDeporte = document.getElementById("filtro-deporte");
 const filtroPais = document.getElementById("filtro-pais");
-
 const contenedorFiltroSubcategoria = document.getElementById("contenedor-filtro-subcategoria");
 const filtroSubcategoria = document.getElementById("filtro-subcategoria");
 
+// Carga dinámicamente las categorías disponibles desde el catálogo unificado (nube + base)
 function cargarFiltroDeportes() {
-    let deportes = [];
+    // 1. Extraer deportes únicos desde canchasCatalogo y ordenarlos alfabéticamente
+    const deportes = [...new Set(canchasCatalogo.map(c => c.categoria).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, "es"));
 
-    // 1. Extraer deportes del array base
-    canchas.forEach(cancha => {
-        if (cancha.deporte && !deportes.includes(cancha.deporte)) {
-            deportes.push(cancha.deporte);
-        }
-    });
-
-    // 2. Extraer deportes del localStorage (panel admin)
-    JSON.parse(localStorage.getItem("canchasMiCancha") || "[]").forEach(cancha => {
-        const deporteAdmin = cancha.categoria || cancha.deporte;
-        if (cancha.activa && deporteAdmin && !deportes.includes(deporteAdmin)) {
-            deportes.push(deporteAdmin);
-        }
-    });
-
-    // 3. Ordenar alfabéticamente
-    deportes.sort((a, b) => a.localeCompare(b, "es"));
-
-    // 4. Pintar opciones en el select
+    // 2. Pintar opciones en el select
     filtroDeporte.innerHTML = '<option value="">Todos</option>';
     deportes.forEach(deporte => {
-        filtroDeporte.insertAdjacentHTML(
-            "beforeend",
-            `<option value="${deporte}">${deporte}</option>`
-        );
+        filtroDeporte.insertAdjacentHTML("beforeend", `<option value="${deporte}">${deporte}</option>`);
     });
 }
 
 function actualizarFiltroSubcategorias() {
-    filtroSubcategoria.innerHTML ='<option value="">Todas las modalidades</option>';
+    filtroSubcategoria.innerHTML = '<option value="">Todas las modalidades</option>';
 
     if (filtroDeporte.value === "Fútbol") {
         contenedorFiltroSubcategoria.hidden = false;
         filtroSubcategoria.disabled = false;
 
         categoriasFutbol.forEach((subcategoria) => {
-
             filtroSubcategoria.insertAdjacentHTML(
                 "beforeend",
                 `<option value="${subcategoria}">${subcategoria}</option>`
             );
-
         });
-
     } else {
         contenedorFiltroSubcategoria.hidden = true;
         filtroSubcategoria.disabled = true;
         filtroSubcategoria.value = "";
     }
-}
-
-function obtenerCanchasAdmin() {
-    return JSON.parse(localStorage.getItem("canchasMiCancha")) || [];
-}
-
-// Unir las canchas originales con las del administrador
-function obtenerTodasLasCanchas() {
-
-    // Agregar país a las canchas originales sin modificar el array
-    let canchasOriginales = canchas.map(cancha => ({
-        ...cancha,
-        // el país ya viene en cada cancha (CANCHAS_BASE); si faltara, se asume Colombia
-        pais: cancha.pais || "Colombia",
-        subcategoria: cancha.subcategoria || "",
-        detalle: cancha.detalle || `Cancha deportiva para practicar ${cancha.deporte} en ${cancha.ciudad}`,
-        direccion: cancha.direccion || ""
-    }));
-
-    // Obtener registros del administrador
-    let canchasAdmin = obtenerCanchasAdmin();
-
-    // Preparar las canchas del administrador para el catálogo
-    let canchasRegistradas = canchasAdmin
-        .filter(cancha => cancha.activa)
-        .map(cancha => ({
-        nombre: cancha.nombre,
-        ciudad: `${cancha.ciudad}, ${cancha.pais === "Peru" ? "Perú" : cancha.pais}`,
-        pais: cancha.pais === "Peru" ? "Perú" : cancha.pais,
-        precio: `${cancha.moneda} ${Number(cancha.valor).toLocaleString("es-CO")} / hora`,
-        imagen: cancha.imagen,
-        balon: cancha.balon || "../img/Balon-2.webp",
-        deporte: cancha.categoria,
-        subcategoria: cancha.subcategoria || "",
-        detalle: (cancha.detalle && cancha.detalle !== "undefined") ? cancha.detalle : `Cancha deportiva ubicada en ${cancha.ciudad}`,
-        direccion: cancha.direccion || `${cancha.ciudad}, ${cancha.pais === "Peru" ? "Perú" : cancha.pais}`
-    }));
-
-    return [...canchasRegistradas, ...canchasOriginales];
 }
 
 // para filtrar se investiga como dejar solo las canchas que cumplen los filtros elegidos
@@ -160,43 +97,43 @@ function filtrarCanchas() {
     const subcategoria = filtroSubcategoria.value;
     const pais = filtroPais.value;
 
-    let todasLasCanchas = obtenerTodasLasCanchas();
-
-    return todasLasCanchas.filter(cancha =>
-        (deporte === "" || cancha.deporte === deporte) &&
+    // Filtra directamente sobre el estado cargado desde Fly.io + base
+    return canchasCatalogo.filter(cancha =>
+        (deporte === "" || cancha.categoria === deporte) &&
         (subcategoria === "" || cancha.subcategoria === subcategoria) &&
         (pais === "" || cancha.pais === pais)
     );
 }
 
-// Se crea cada tarjeta con HTML yJS
+// Se crea cada tarjeta con HTML y JS
 function crearTarjeta(cancha) {
-    let categoriaCompleta = cancha.deporte;
-    if (cancha.deporte === "Fútbol" && cancha.subcategoria) {
+    let categoriaCompleta = cancha.categoria;
+    if (cancha.categoria === "Fútbol" && cancha.subcategoria) {
         categoriaCompleta += ` - ${cancha.subcategoria}`;
     }
 
-    const ciudadNombre = String(cancha.ciudad || "").split(",")[0].trim();
+    const precioFormateado = `${cancha.moneda} ${Number(cancha.valor).toLocaleString("es-CO")} / hora`;
     const direccion = String(cancha.direccion || "").trim() || "Dirección no registrada";
     // Se agrega ciudad y país a la búsqueda para evitar ubicaciones ambiguas.
     const ubicacionCompleta = `${direccion}, ${cancha.ciudad}, ${cancha.pais}`;
     const mapa = `https://www.google.com/maps?q=${encodeURIComponent(ubicacionCompleta)}&output=embed`;
-    const idCancha = crearId(cancha.nombre, cancha.ciudad.split(",")[0]);
+    // Usa el ID numérico si viene de la base de datos en la nube, o el ID generado si es cancha base
+    const idCancha = cancha.origen === "backend" ? cancha.id : crearId(cancha.nombre, cancha.ciudad);
 
     return `
         <div class="letter-card">
             <div class="card-inner">
                 <div class="card-front">
                     <div class="card-foto-caja">
-                        <img src="${cancha.imagen}" alt="Cancha de ${cancha.deporte}" class="card-foto" loading="lazy">
+                        <img src="${cancha.imagen}" alt="Cancha de ${cancha.categoria}" class="card-foto" loading="lazy">
                         <span class="etiqueta">${categoriaCompleta}</span>
                     </div>
                     <div class="card-datos">
                         <h2 class="card-nombre">${cancha.nombre}</h2>
                         <p class="card-pais">${cancha.pais}</p>
-                        <p class="card-ciudad">${cancha.ciudad}</p>
-                        <p class="card-precio">${cancha.precio}</p>
-                        <button class="boton btn-reservar" data-id="${crearId(cancha.nombre, cancha.ciudad.split(",")[0])}" data-nombre="${cancha.nombre}">Reservar</button>
+                        <p class="card-ciudad">${cancha.sede}</p>
+                        <p class="card-precio">${precioFormateado}</p>
+                        <button class="boton btn-reservar" data-id="${idCancha}" data-nombre="${cancha.nombre}">Reservar</button>
                     </div>
                 </div>
 
@@ -208,7 +145,7 @@ function crearTarjeta(cancha) {
                         allowfullscreen></iframe>
                     <div class="direccion-cancha">
                         <p class="direccion-cancha">${direccion}</p>
-                        <p><strong>Ciudad:</strong> ${ciudadNombre}</p>
+                        <p><strong>Ciudad:</strong> ${cancha.ciudad}</p>
                         <p><strong>País:</strong> ${cancha.pais}</p>
                     </div>
                     <button class="boton boton-naranja btn-reservar" data-id="${idCancha}" data-nombre="${cancha.nombre}">Reservar ahora</button>
@@ -244,7 +181,7 @@ function mostrarCanchas() {
     btnSiguiente.disabled = paginaActual === totalPaginas;
 }
 
-//Se investiga versatilidad de tarjetas y eventos al aplicar click
+// Se investiga versatilidad de tarjetas y eventos al aplicar click
 
 // Al cambiar un filtro volvemos a la página 1
 filtroDeporte.addEventListener("change", () => { actualizarFiltroSubcategorias(); paginaActual = 1; mostrarCanchas(); });
@@ -258,7 +195,7 @@ btnLimpiar.addEventListener("click", () => {
     mostrarCanchas();
 });
 
-btnAnterior.addEventListener("click", () => { if (paginaActual > 1) { paginaActual--; mostrarCanchas(); }});
+btnAnterior.addEventListener("click", () => { if (paginaActual > 1) { paginaActual--; mostrarCanchas(); } });
 btnSiguiente.addEventListener("click", () => { paginaActual++; mostrarCanchas(); });
 
 // Se selecciona (sobresale y gira) pero si se da otro clic la deselecciona.
@@ -287,17 +224,13 @@ galeria.addEventListener("click", (evento) => {
     }
 });
 
-window.addEventListener("storage", (evento) => {
+// Inicializa el catálogo consultando primero el backend en Fly.io + canchas base
+async function inicializarCatalogo() {
+    galeria.innerHTML = '<p class="cargando">Cargando canchas disponibles...</p>';
+    canchasCatalogo = await obtenerCanchas();
+    cargarFiltroDeportes();
+    actualizarFiltroSubcategorias();
+    mostrarCanchas();
+}
 
-    if (evento.key === "canchasMiCancha") {
-        paginaActual = 1;
-        cargarFiltroDeportes();
-        actualizarFiltroSubcategorias();
-        mostrarCanchas();
-    }
-
-});
-
-cargarFiltroDeportes();
-actualizarFiltroSubcategorias();
-mostrarCanchas();
+inicializarCatalogo();
