@@ -3,7 +3,6 @@ import { CANCHAS_BASE } from "../services/canchasService.js";
 import { capturarDatos, validarCancha, mostrarErrores, limpiarErrores } from "./validaciones-formulario-admin.js";
 import { crearCanchaApi, actualizarCanchaApi  } from "../services/apiService.js";
 import { subirImagen } from "../services/imagnesService.js"
-import { capturarDatos, validarCancha, mostrarErrores, limpiarErrores } from "./validaciones-formulario-admin.js";
 
 const MONEDAS = { Colombia: "COP", Peru: "PEN" };
 let formularioInicial = document.getElementById("formulario-inicial");
@@ -274,7 +273,7 @@ export function iniciarFormularios(administrador) {
         previsualizarImagen(imagen, vista)
     );
 
-        formulario.addEventListener("submit", async (evento) => {
+    formulario.addEventListener("submit", async (evento) => {
         evento.preventDefault();
 
         let datos = capturarDatos();
@@ -301,14 +300,14 @@ export function iniciarFormularios(administrador) {
     async function procesarGuardado(datos) {
         const paisNormalizado = datos.pais === "Peru" ? "Perú" : datos.pais;
         const ubicacionQuery = `${datos.direccion}, ${datos.ciudad}, ${paisNormalizado}`;
-        const direccionUrl = `https://google.com{encodeURIComponent(ubicacionQuery)}`;
+        const direccionUrl = `https://www.google.com/maps?q=${encodeURIComponent(ubicacionQuery)}`;
 
         if (edicion === -1) {
             // 1. Sube la foto a Cloudinary y obtiene la URL
             const imagenUrl = await subirImagen(datos.imagen);
 
             // 2. Envía el JSON al backend en Fly.io
-            await crearCancha({
+            await crearCanchaApi({
                 nombre: datos.nombre,
                 imagenUrl,
                 descripcion: datos.detalle || `Cancha deportiva de ${datos.categoria} en ${datos.ciudad}`,
@@ -321,13 +320,46 @@ export function iniciarFormularios(administrador) {
             });
 
             alert("Cancha registrada correctamente.");
+            await administrador.cargarDesdeServidor();
             nombreInicial.value = datos.nombre;
             limpiar();
             return;
         }
+
+        // Edición de una cancha existente (edicion !== -1)
+        const canchaAnterior = administrador.canchas[edicion];
+        const activa = canchaAnterior ? canchaAnterior.activa : true;
+        let imagenUrl = canchaAnterior ? canchaAnterior.imagen : "";
+
+        // Si se seleccionó una imagen nueva al editar, la sube a Cloudinary
+        if (datos.imagen) {
+            imagenUrl = await subirImagen(datos.imagen);
+        }
+
+        await actualizarCanchaApi(canchaAnterior.id, {
+            nombre: datos.nombre,
+            imagenUrl,
+            descripcion: datos.detalle || `Cancha deportiva de ${datos.categoria} en ${datos.ciudad}`,
+            direccion: datos.direccion,
+            direccionUrl,
+            pais: paisNormalizado,
+            ciudad: datos.ciudad,
+            categoria: datos.categoria,
+            precioHora: Number(datos.valor),
+            estado: activa ? "ACTIVA" : "INACTIVA"
+        });
+
+        alert("Cancha actualizada correctamente.");
+        await administrador.cargarDesdeServidor();
+        nombreInicial.value = datos.nombre;
+        limpiar();
     }
 
     cancelar.addEventListener("click", limpiar);
+
+    cargarCategorias();
+    actualizarCiudades();
+    actualizarSubcategorias();
 }
 
 //     formulario.addEventListener("submit", async (evento) => {
@@ -512,7 +544,7 @@ export function iniciarFormularios(administrador) {
 //     descripcion: datos.detalle || `Cancha de ${datos.categoria} en ${datos.ciudad}`,
 //     direccion: datos.direccion,
 //     direccionUrl: `https://google.com{encodeURIComponent(ubicacionEncontrada?.display_name || datos.direccion)}`,
-//     pais: datos.pais === "Peru" ? "Perú" : datos.pais,
+//     pais: paisNormalizado,
 //     ciudad: datos.ciudad,
 //     categoria: datos.categoria,
 //     precioHora: Number(datos.valor),

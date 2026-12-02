@@ -22,7 +22,8 @@ function normalizar(crudo) {
             id: datos.id || "",
             nombre: datos.nombre || datos.name || correo || "Usuario",
             correo,
-            rol: datos.rol || "",
+            telefono: datos.telefono || "",
+            rol: String(datos.rol || "").trim().toLowerCase(),
         };
     }
 
@@ -36,7 +37,10 @@ export const obtenerSesion = () =>
     normalizar(localStorage.getItem(CLAVE_SESION));
 
 // true solo si hay sesión y su rol es "admin" (el login convierte "ADMIN" a "admin")
-export const esAdmin = () => obtenerSesion()?.rol === "admin";
+export const esAdmin = () => {
+    const rol = obtenerSesion()?.rol;
+    return rol === "admin" || rol === "administrador";
+};
 
 // Token JWT que devuelve el backend al iniciar sesión
 export const guardarToken = (token) => localStorage.setItem(CLAVE_TOKEN, token);
@@ -56,7 +60,7 @@ export function iniciarSesion(usuario) {
         correo: usuario.correo,
         telefono: usuario.telefono || "",
         ciudad: usuario.ciudad || "Bogotá",
-        rol: usuario.rol || "cliente",
+        rol: String(usuario.rol || "cliente").trim().toLowerCase(),
     };
     localStorage.setItem(CLAVE_SESION, JSON.stringify(sesion));
 }
