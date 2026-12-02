@@ -1,5 +1,6 @@
 /* APP DE RESERVAS: pinta la vista y conecta los eventos */
 import { Reserva, MAX_HORAS } from "./reserva.js";
+import { crearReservaApi, listarReservasApi } from "../services/apiService.js";
 import { mostrarAlerta } from "./alertas.js";
 import {
     leerUsuario, esc, dinero, hora12,
@@ -15,10 +16,12 @@ const el = Object.fromEntries(ids.map((id) => [id, document.getElementById(id)])
 const reserva = new Reserva();
 let fechaSel = fechaISO(new Date());
 
-// Estado en memoria de las canchas cargadas desde Fly.io + canchas base
+// Estado en memoria de las canchas y reservas cargadas desde Fly.io + base
 let listaCanchas = [];
+let reservasServidor = [];
+
 const canchasActivas = () => listaCanchas;
-const canchaActual = () => canchasActivas().find((c) => c.id === el.cancha.value);
+const canchaActual = () => canchasActivas().find((c) => String(c.id) === String(el.cancha.value));
 const nombreDeporte = (c) => (c.subcategoria ? `${c.categoria} - ${c.subcategoria}` : c.categoria);
 
 /* ---------- Tarjeta de la cancha elegida (catálogo o selects) ---------- */
@@ -48,7 +51,7 @@ function pintarCanchaElegida() {
 /* ---------- Filtros: sede -> deporte -> cancha ---------- */
 function llenarSelect(select, opciones, actual) {
     select.innerHTML = opciones.map((o) => `<option value="${esc(o.valor)}">${esc(o.texto)}</option>`).join("");
-    select.value = opciones.some((o) => o.valor === actual) ? actual : (opciones[0]?.valor ?? "");
+    select.value = opciones.some((o) => String(o.valor) === String(actual)) ? actual : (opciones[0]?.valor ?? "");
 }
 
 function actualizarFiltros() {
@@ -64,7 +67,7 @@ function actualizarFiltros() {
 
     const lista = enSede.filter((c) => c.categoria === el.deporte.value);
     llenarSelect(el.cancha, lista.map((c) => ({
-        valor: c.id,
+        valor: String(c.id),
         texto: `${c.nombre} - ${dinero(c.moneda, c.valor)}/hora`
     })), el.cancha.value);
 
@@ -101,7 +104,8 @@ function pintarHoras() {
     }
     el.agregar.disabled = false;
 
-    const ocupadas = reserva.horasOcupadas(cancha.id, fechaSel);
+    // Cruza horarios ocupados en Aiven.io + localStorage + selección actual
+    const ocupadas = reserva.horasOcupadas(cancha.id, fechaSel, null, reservasServidor);
     const ahora = new Date();
     const esHoy = fechaISO(ahora) === fechaSel;
     const franjas = [["Mañana", 6, 11], ["Tarde", 12, 17], ["Noche", 18, 21]];
@@ -123,14 +127,13 @@ function pintarHoras() {
 
 /* ---------- Lista de la reserva + resumen ---------- */
 function pintarReserva() {
-    // Usa el arreglo ya cargado en memoria en lugar de invocar la promesa síncronamente
     const canchas = canchasActivas();
 
     if (!reserva.items.length) {
         el["lista-reserva"].innerHTML = '<p class="vacio">Aún no has agregado horarios. Elige cancha, día y horas, y toca "Agregar a mi reserva".</p>';
     } else {
         el["lista-reserva"].innerHTML = reserva.items.map((i) => {
-            const c = canchas.find((x) => x.id === i.canchaId);
+            const c = canchas.find((x) => String(x.id) === String(i.canchaId));
             const imagen = c?.imagen
                 ? `<img src="${c.imagen}" alt="${esc(i.nombre)}">`
                 : '<div class="sin-imagen" aria-hidden="true"></div>';
@@ -187,7 +190,7 @@ el.agregar.addEventListener("click", () => {
     if (!cancha) return mostrarAlerta("Primero elige una cancha.", "advertencia");
 
     const horas = [...el.horas.querySelectorAll("input:checked")].map((i) => Number(i.value));
-    const r = reserva.agregar(cancha, fechaSel, horas);
+    const r = reserva.agregar(cancha, fechaSel, horas, reservasServidor);
     mostrarAlerta(r.msg, r.ok ? "exito" : "advertencia");
     if (r.ok) refrescar();
 });
@@ -205,7 +208,7 @@ el["lista-reserva"].addEventListener("click", (e) => {
         reserva.eliminar(id);
         mostrarAlerta("Quitaste ese horario de tu reserva.", "info");
     } else {
-        const r = reserva.cambiarHoras(id, item.horas + (accion === "mas" ? 1 : -1));
+        const r = reserva.cambiarHoras(id, item.horas + (accion === "mas" ? 1 : -1), reservasServidor);
         if (!r.ok) mostrarAlerta(r.msg, "advertencia");
     }
     refrescar();
@@ -213,7 +216,7 @@ el["lista-reserva"].addEventListener("click", (e) => {
 
 el["lista-reserva"].addEventListener("change", (e) => {
     if (!e.target.matches("input[type='number']")) return;
-    const r = reserva.cambiarHoras(e.target.closest(".item").dataset.id, e.target.value);
+    const r = reserva.cambiarHoras(e.target.closest(".item").dataset.id, e.target.value, reservasServidor);
     if (!r.ok) mostrarAlerta(r.msg, "advertencia");
     refrescar(); // si el valor era inválido, se vuelve a pintar el valor guardado
 });
@@ -234,7 +237,7 @@ el.reservar.addEventListener("click", () => {
     }
 
     const activas = canchasActivas();
-    const perdida = reserva.items.find((i) => !activas.some((c) => c.id === i.canchaId));
+    const perdida = reserva.items.find((i) => !activas.some((c) => String(c.id) === String(i.canchaId)));
     if (perdida) {
         return mostrarAlerta(`${perdida.nombre} ya no está disponible. Elimínala de tu reserva para continuar.`, "error");
     }
@@ -250,7 +253,21 @@ el.reservar.addEventListener("click", () => {
     }
 });
 
-el["form-datos"].addEventListener("submit", (e) => {
+// Normaliza el valor del select al enum MetodoPago del backend
+function normalizarMetodoPago(valor) {
+    const limpio = String(valor || "")
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .toUpperCase()
+        .trim();
+
+    if (limpio.includes("CREDITO")) return "TARJETA_CREDITO";
+    if (limpio.includes("DEBITO")) return "TARJETA_DEBITO";
+    if (limpio.includes("TRANSFERENCIA") || limpio.includes("PSE") || limpio.includes("NEQUI")) return "TRANSFERENCIA";
+    return "EFECTIVO";
+}
+
+el["form-datos"].addEventListener("submit", async (e) => {
     e.preventDefault();
 
     const telefono = el["m-telefono"].value.replace(/[\s()-]/g, "");
@@ -264,26 +281,56 @@ el["form-datos"].addEventListener("submit", (e) => {
         return el["m-jugadores"].focus();
     }
 
-    const sesion = leerUsuario();
-    const r = reserva.confirmar({
-        usuarioId: sesion?.id || "",
-        usuario: el["m-nombre"].value,
-        telefono,
-        jugadores,
-        pago: el["m-pago"].value,
-        notas: el["m-notas"].value.trim()
-    });
-    mostrarAlerta(r.msg, r.ok ? "exito" : "error");
-    if (r.ok) {
-        el["modal-datos"].hidePopover();
-        el["form-datos"].reset();
+    const botonConfirmar = el["form-datos"].querySelector("button[type='submit']");
+    if (botonConfirmar) botonConfirmar.disabled = true;
+
+    try {
+        // 1. Enviar al backend solo las canchas registradas en BD (ID numérico)
+        const itemsBackend = reserva.items.filter((i) => /^\d+$/.test(String(i.canchaId)));
+        const metodoPagoEnum = normalizarMetodoPago(el["m-pago"].value);
+
+        for (const item of itemsBackend) {
+            const horaFormateada = `${String(item.inicio).padStart(2, "0")}:00:00`;
+            await crearReservaApi({
+                canchaId: Number(item.canchaId),
+                fechaReserva: item.fecha,
+                horaInicio: horaFormateada,
+                cantidadHoras: Number(item.horas),
+                metodoPago: metodoPagoEnum
+            });
+        }
+
+        // 2. Confirmar también en el estado local para actualizar la vista inmediata
+        const sesion = leerUsuario();
+        const r = reserva.confirmar({
+            usuarioId: sesion?.id || "",
+            usuario: el["m-nombre"].value,
+            telefono,
+            jugadores,
+            pago: el["m-pago"].value,
+            notas: el["m-notas"].value.trim()
+        }, reservasServidor);
+
+        // 3. Recargar horarios ocupados desde Aiven.io
+        reservasServidor = await listarReservasApi().catch(() => reservasServidor);
+
+        mostrarAlerta(r.msg, r.ok ? "exito" : "error");
+        if (r.ok) {
+            el["modal-datos"].hidePopover();
+            el["form-datos"].reset();
+        }
+        refrescar();
+    } catch (error) {
+        mostrarAlerta(error.message || "No se pudo registrar la reserva en el servidor.", "error");
+    } finally {
+        if (botonConfirmar) botonConfirmar.disabled = false;
     }
-    refrescar();
 });
 
 /* Si el usuario edita en otra pestaña (panel o reservas), esta se actualiza sola */
 window.addEventListener("storage", async () => {
     listaCanchas = await obtenerCanchas();
+    reservasServidor = await listarReservasApi().catch(() => []);
     reserva.recargar();
     actualizarFiltros();
     pintarReserva();
@@ -294,7 +341,7 @@ function seleccionarDesdeCatalogo() {
     const id = new URLSearchParams(window.location.search).get("cancha");
     if (!id) return;
 
-    const c = canchasActivas().find((x) => x.id === id);
+    const c = canchasActivas().find((x) => String(x.id) === String(id));
     if (!c) {
         return mostrarAlerta("Esa cancha ya no está disponible. Elige otra en el catálogo.", "advertencia");
     }
@@ -303,7 +350,7 @@ function seleccionarDesdeCatalogo() {
     actualizarFiltros();
     el.deporte.value = c.categoria;
     actualizarFiltros();
-    el.cancha.value = c.id;
+    el.cancha.value = String(c.id);
     actualizarFiltros();
 
     mostrarAlerta(`Elegiste ${c.nombre}. Ahora escoge el día y las horas.`, "exito");
@@ -312,13 +359,20 @@ function seleccionarDesdeCatalogo() {
 }
 
 /* ---------- Inicio ---------- */
-// Carga de forma asíncrona las canchas desde Fly.io + base antes de pintar filtros y reservas
+// Carga de forma asíncrona las canchas y las reservas ocupadas desde Fly.io
 async function iniciarReservas() {
-    listaCanchas = await obtenerCanchas();
+    const [canchasCargadas, reservasCargadas] = await Promise.all([
+        obtenerCanchas(),
+        listarReservasApi().catch(() => [])
+    ]);
+    listaCanchas = canchasCargadas;
+    reservasServidor = reservasCargadas;
+
     pintarDias();
     actualizarFiltros();
     seleccionarDesdeCatalogo();
     pintarReserva();
+
     if (!canchasActivas().length) {
         mostrarAlerta("Todavía no hay canchas activas. Regístralas en el panel administrativo.", "info");
     }

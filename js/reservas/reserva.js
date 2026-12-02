@@ -20,24 +20,37 @@ export class Reserva {
         this.items = leerReserva();
     }
 
-    /* Mapa hora -> "ocupada" (reserva confirmada) | "propia" (ya está en tu lista) */
-    horasOcupadas(canchaId, fecha, ignorarId = null) {
+    /* Mapa hora -> "ocupada" (reserva confirmada en BD o local) | "propia" (ya está en tu lista) */
+    horasOcupadas(canchaId, fecha, ignorarId = null, reservasNube = []) {
         const mapa = new Map();
-        const marcar = (r, estado) => {
-            for (let h = r.inicio; h < r.inicio + r.horas; h++) {
+        const marcar = (inicio, horas, estado) => {
+            for (let h = inicio; h < inicio + horas; h++) {
                 if (!mapa.has(h)) mapa.set(h, estado);
             }
         };
+
+        // 1. Bloquear horarios ocupados registrados en la base de datos (Aiven.io)
+        reservasNube
+            .filter((r) => String(r.canchaId) === String(canchaId) && r.fechaReserva === fecha)
+            .forEach((r) => {
+                const horaInicio = Number(String(r.horaInicio).split(":")[0]);
+                marcar(horaInicio, Number(r.cantidadHoras), "ocupada");
+            });
+
+        // 2. Bloquear horarios confirmados localmente (para canchas base sin ID en BD)
         leerConfirmadas()
-            .filter((r) => r.canchaId === canchaId && r.fecha === fecha && r.estado !== "cancelada")
-            .forEach((r) => marcar(r, "ocupada"));
+            .filter((r) => String(r.canchaId) === String(canchaId) && r.fecha === fecha && r.estado !== "cancelada")
+            .forEach((r) => marcar(r.inicio, r.horas, "ocupada"));
+
+        // 3. Marcar horarios agregados en la selección actual del usuario
         this.items
-            .filter((i) => i.id !== ignorarId && i.canchaId === canchaId && i.fecha === fecha)
-            .forEach((i) => marcar(i, "propia"));
+            .filter((i) => i.id !== ignorarId && String(i.canchaId) === String(canchaId) && i.fecha === fecha)
+            .forEach((i) => marcar(i.inicio, i.horas, "propia"));
+
         return mapa;
     }
 
-    agregar(cancha, fecha, horas) {
+    agregar(cancha, fecha, horas, reservasNube = []) {
         if (!horas.length) {
             return { ok: false, msg: "Toca al menos una hora para poder agregarla." };
         }
@@ -53,7 +66,7 @@ export class Reserva {
         }
 
         const canchaId = cancha.id;
-        const ocupadas = this.horasOcupadas(canchaId, fecha);
+        const ocupadas = this.horasOcupadas(canchaId, fecha, null, reservasNube);
         if (horas.some((h) => ocupadas.has(h))) {
             return { ok: false, msg: "Alguna de esas horas ya no está libre. Elige otras." };
         }
@@ -73,7 +86,7 @@ export class Reserva {
     }
 
     /* Cambia la cantidad de horas (extiende o acorta el final del horario) */
-    cambiarHoras(id, valor) {
+    cambiarHoras(id, valor, reservasNube = []) {
         const item = this.items.find((i) => i.id === id);
         if (!item) return { ok: false, msg: "No encontramos ese horario." };
 
@@ -87,7 +100,7 @@ export class Reserva {
         if (n > MAX_HORAS) return { ok: false, msg: `El máximo es ${MAX_HORAS} horas por horario.` };
         if (item.inicio + n > HORA_FIN) return { ok: false, msg: `La cancha cierra a las ${hora12(HORA_FIN)}.` };
 
-        const ocupadas = this.horasOcupadas(item.canchaId, item.fecha, item.id);
+        const ocupadas = this.horasOcupadas(item.canchaId, item.fecha, item.id, reservasNube);
         for (let h = item.inicio; h < item.inicio + n; h++) {
             if (ocupadas.has(h)) return { ok: false, msg: `${hora12(h)} ya está ocupada, no puedes extender más.` };
         }
@@ -115,9 +128,9 @@ export class Reserva {
     }
 
     /* Pasa la lista a "reservas confirmadas" y la vacía */
-    confirmar(datos) {
+    confirmar(datos, reservasNube = []) {
         for (const i of this.items) {
-            const ocupadas = this.horasOcupadas(i.canchaId, i.fecha, i.id);
+            const ocupadas = this.horasOcupadas(i.canchaId, i.fecha, i.id, reservasNube);
             for (let h = i.inicio; h < i.inicio + i.horas; h++) {
                 if (ocupadas.get(h) === "ocupada") {
                     return { ok: false, msg: `${i.nombre}: ${hora12(h)} ya fue reservada por alguien más. Ajusta tu selección.` };
