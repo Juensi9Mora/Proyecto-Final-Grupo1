@@ -101,7 +101,10 @@ export const eliminarCanchaApi = (id) =>
         conToken: true,
     });
 
-    export const crearReservaApi = (reservaDto) =>
+   /* ---------- Reservas ---------- */
+export const listarReservasApi = () => peticion("/reservas");
+
+export const crearReservaApi = (reservaDto) =>
     peticion("/reservas", {
         metodo: "POST",
         cuerpo: reservaDto,
