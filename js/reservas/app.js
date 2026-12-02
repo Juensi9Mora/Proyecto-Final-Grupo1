@@ -250,6 +250,11 @@ el.reservar.addEventListener("click", () => {
     } else {
         el["m-nombre"].value = usuario.nombre ?? "";
         el["modal-datos"].showPopover();
+        const sesion = leerUsuario();
+            if (sesion) {
+                el["m-nombre"].value = sesion.nombre || "";
+                el["m-telefono"].value = sesion.telefono || "";
+            }
     }
 });
 
@@ -317,6 +322,11 @@ el["form-datos"].addEventListener("submit", async (e) => {
         mostrarAlerta(r.msg, r.ok ? "exito" : "error");
         if (r.ok) {
             el["modal-datos"].hidePopover();
+            const sesion = leerUsuario();
+                if (sesion) {
+                    el["m-nombre"].value = sesion.nombre || "";
+                    el["m-telefono"].value = sesion.telefono || "";
+                }
             el["form-datos"].reset();
         }
         refrescar();
