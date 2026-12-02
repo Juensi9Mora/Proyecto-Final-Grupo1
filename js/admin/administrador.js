@@ -1,24 +1,28 @@
+import { cargarCanchasApi } from "../services/canchasService.js";
+import { actualizarCanchaApi, eliminarCanchaApi } from "../services/apiService.js";
+
 /* CLASE ADMINISTRADOR */
 export class Administrador {
     constructor(listado) {
-        this.canchas = JSON.parse(
-            localStorage.getItem("canchasMiCancha")
-        ) || [];
-
+        // Arreglo en memoria sincronizado con el servidor (reemplaza el antiguo localStorage)
+        this.canchas = [];
         this.listado = listado;
+        // Carga inicial desde Fly.io / Aiven.io al instanciar el panel
+        this.cargarDesdeServidor();
     }
 
-    guardarDatos() {
-        localStorage.setItem(
-            "canchasMiCancha",
-            JSON.stringify(this.canchas)
-        );
+    // Consulta todas las canchas del backend (incluyendo las inactivas para gestionarlas en el panel)
+    async cargarDesdeServidor() {
+        this.listado.innerHTML = "<p>Cargando canchas desde el servidor...</p>";
+        this.canchas = await cargarCanchasApi(false);
+        this.mostrar();
     }
 
     mostrar() {
         let filas = "";
         // Recorrer las canchas con forEach.
         this.canchas.forEach((c, i) => {
+            // Construye la etiqueta completa de categoría (añade subcategoría si es Fútbol)
             const categoriaCompleta = c.categoria === "Fútbol" && c.subcategoria
                 ? `${c.categoria} - ${c.subcategoria}`
                 : c.categoria;
@@ -64,28 +68,36 @@ export class Administrador {
                 </thead>
                 <tbody>${filas}</tbody>
             </table>
-        ` : "<p>No hay canchas registradas.</p>";
-
-        this.guardarDatos();
+        ` : "<p>No hay canchas registradas en la base de datos.</p>";
     }
 
-    guardarCancha(cancha, edicion) {
-        if (edicion === -1) {
-            this.canchas.push(cancha);
-        } else {
-            this.canchas[edicion] = cancha;
-        }
-
-        this.mostrar();
+    // Elimina la cancha seleccionada en la base de datos (DELETE) y refresca la tabla
+    async eliminar(i) {
+        const cancha = this.canchas[i];
+        if (!cancha) return;
+        await eliminarCanchaApi(cancha.id);
+        await this.cargarDesdeServidor();
     }
 
-    eliminar(i) {
-        this.canchas.splice(i, 1);
-        this.mostrar();
-    }
+    // Alterna entre ACTIVA e INACTIVA en el backend (PUT) y vuelve a renderizar el listado
+    async cambiarEstado(i) {
+        const cancha = this.canchas[i];
+        if (!cancha) return;
+        const nuevoEstado = cancha.activa ? "INACTIVA" : "ACTIVA";
 
-    cambiarEstado(i) {
-        this.canchas[i].activa = !this.canchas[i].activa;
-        this.mostrar();
+        await actualizarCanchaApi(cancha.id, {
+            nombre: cancha.nombre,
+            imagenUrl: cancha.imagen,
+            descripcion: cancha.detalle,
+            direccion: cancha.direccion,
+            direccionUrl: cancha.direccionUrl || `https://www.google.com/maps?q=${encodeURIComponent(cancha.direccion)}`,
+            pais: cancha.pais,
+            ciudad: cancha.ciudad,
+            categoria: cancha.categoria,
+            precioHora: Number(cancha.valor),
+            estado: nuevoEstado
+        });
+
+        await this.cargarDesdeServidor();
     }
 }

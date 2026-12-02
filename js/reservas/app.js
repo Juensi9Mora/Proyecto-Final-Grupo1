@@ -15,7 +15,9 @@ const el = Object.fromEntries(ids.map((id) => [id, document.getElementById(id)])
 const reserva = new Reserva();
 let fechaSel = fechaISO(new Date());
 
-const canchasActivas = () => obtenerCanchas();
+// Estado en memoria de las canchas cargadas desde Fly.io + canchas base
+let listaCanchas = [];
+const canchasActivas = () => listaCanchas;
 const canchaActual = () => canchasActivas().find((c) => c.id === el.cancha.value);
 const nombreDeporte = (c) => (c.subcategoria ? `${c.categoria} - ${c.subcategoria}` : c.categoria);
 
@@ -121,7 +123,8 @@ function pintarHoras() {
 
 /* ---------- Lista de la reserva + resumen ---------- */
 function pintarReserva() {
-    const canchas = obtenerCanchas();
+    // Usa el arreglo ya cargado en memoria en lugar de invocar la promesa síncronamente
+    const canchas = canchasActivas();
 
     if (!reserva.items.length) {
         el["lista-reserva"].innerHTML = '<p class="vacio">Aún no has agregado horarios. Elige cancha, día y horas, y toca "Agregar a mi reserva".</p>';
@@ -261,10 +264,10 @@ el["form-datos"].addEventListener("submit", (e) => {
         return el["m-jugadores"].focus();
     }
 
-      const sesion = leerUsuario();
-      const r = reserva.confirmar({
-          usuarioId: sesion?.id || "",
-          usuario: el["m-nombre"].value,
+    const sesion = leerUsuario();
+    const r = reserva.confirmar({
+        usuarioId: sesion?.id || "",
+        usuario: el["m-nombre"].value,
         telefono,
         jugadores,
         pago: el["m-pago"].value,
@@ -279,7 +282,8 @@ el["form-datos"].addEventListener("submit", (e) => {
 });
 
 /* Si el usuario edita en otra pestaña (panel o reservas), esta se actualiza sola */
-window.addEventListener("storage", () => {
+window.addEventListener("storage", async () => {
+    listaCanchas = await obtenerCanchas();
     reserva.recargar();
     actualizarFiltros();
     pintarReserva();
@@ -308,10 +312,16 @@ function seleccionarDesdeCatalogo() {
 }
 
 /* ---------- Inicio ---------- */
-pintarDias();
-actualizarFiltros();
-seleccionarDesdeCatalogo();
-pintarReserva();
-if (!canchasActivas().length) {
-    mostrarAlerta("Todavía no hay canchas activas. Regístralas en el panel administrativo.", "info");
+// Carga de forma asíncrona las canchas desde Fly.io + base antes de pintar filtros y reservas
+async function iniciarReservas() {
+    listaCanchas = await obtenerCanchas();
+    pintarDias();
+    actualizarFiltros();
+    seleccionarDesdeCatalogo();
+    pintarReserva();
+    if (!canchasActivas().length) {
+        mostrarAlerta("Todavía no hay canchas activas. Regístralas en el panel administrativo.", "info");
+    }
 }
+
+iniciarReservas();
