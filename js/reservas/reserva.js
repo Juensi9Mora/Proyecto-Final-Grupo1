@@ -29,9 +29,10 @@ export class Reserva {
             }
         };
 
-        // 1. Bloquear horarios ocupados registrados en la base de datos (Aiven.io)
-        reservasNube
-            .filter((r) => String(r.canchaId) === String(canchaId) && r.fechaReserva === fecha)
+        // 1. Bloquear horarios ocupados registrados en la base de datos (Aiven.io) extrae el arreglo si viene (PagedModel) desde el backend
+        const listaNube = Array.isArray(reservasNube) ? reservasNube : (reservasNube?.content || []);
+        listaNube
+            .filter((r) => String(r.canchaId) === String(canchaId) && r.fechaReserva === fecha && r.estado !== "CANCELADA")
             .forEach((r) => {
                 const horaInicio = Number(String(r.horaInicio).split(":")[0]);
                 marcar(horaInicio, Number(r.cantidadHoras), "ocupada");
@@ -43,10 +44,9 @@ export class Reserva {
             .forEach((r) => marcar(r.inicio, r.horas, "ocupada"));
 
         // 3. Marcar horarios agregados en la selección actual del usuario
-        this.items
-            .filter((i) => i.id !== ignorarId && String(i.canchaId) === String(canchaId) && i.fecha === fecha)
-            .forEach((i) => marcar(i.inicio, i.horas, "propia"));
-
+        leerConfirmadas()
+            .filter((r) => String(r.canchaId) === String(canchaId) && r.fecha === fecha && r.estado !== "cancelada")
+            .forEach((r) => marcar(r.inicio, r.horas, "ocupada"));
         return mapa;
     }
 
