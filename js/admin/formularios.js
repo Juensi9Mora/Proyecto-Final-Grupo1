@@ -1,8 +1,7 @@
 import { Cancha } from "./cancha.js";
 import { CANCHAS_BASE } from "../services/canchasService.js";
 import { capturarDatos, validarCancha, mostrarErrores, limpiarErrores } from "./validaciones-formulario-admin.js";
-import { crearCanchaApi, actualizarCanchaApi  } from "../services/apiService.js";
-import { subirImagen } from "../services/imagenesService.js"
+import { crearCanchaApi, actualizarCanchaApi } from "../services/apiService.js";
 
 const MONEDAS = { Colombia: "COP", Peru: "PEN" };
 let formularioInicial = document.getElementById("formulario-inicial");
@@ -109,9 +108,10 @@ export function cargarCancha(cancha, indice) {
     valor.value = cancha.valor;
     if (direccion.value) actualizarMapaAdmin();
     else ocultarMapaAdmin();
-    imagen.required = false;
+    imagen.required = true;
+    imagen.value = cancha.imagen || "";
     vista.src = cancha.imagen;
-    vista.hidden = false;
+    vista.hidden = !cancha.imagen;
     titulo.textContent = "Actualizar cancha";
     guardar.textContent = "Guardar cambios";
     seccion.hidden = false;
@@ -250,25 +250,26 @@ export function iniciarFormularios(administrador) {
     });
 
     function previsualizarImagen(campo, previsualizacion) {
-        let archivo = campo.files[0];
+        const url = campo.value.trim();
 
-        if (!archivo) return;
-        if (!archivo.type.startsWith("image/")) {
-            alert("Selecciona una imagen válida.");
-            campo.value = "";
+        if (!url || !/^https?:\/\/.+/i.test(url)) {
+            previsualizacion.hidden = true;
+            previsualizacion.removeAttribute("src");
             return;
         }
 
-        let lector = new FileReader();
-        lector.onload = function () {
-
-            previsualizacion.src = lector.result;
-            previsualizacion.hidden = false;
+        previsualizacion.onerror = () => {
+            previsualizacion.hidden = true;
+            previsualizacion.removeAttribute("src");
         };
 
-        lector.readAsDataURL(archivo);
+        previsualizacion.src = url;
+        previsualizacion.hidden = false;
     }
 
+    imagen.addEventListener("input", () =>
+        previsualizarImagen(imagen, vista)
+    );
     imagen.addEventListener("change", () =>
         previsualizarImagen(imagen, vista)
     );
@@ -278,7 +279,6 @@ export function iniciarFormularios(administrador) {
 
         let datos = capturarDatos();
         let errores = validarCancha(datos);
-        if (edicion !== -1 && !datos.imagen) delete errores.imagen;
         mostrarErrores(errores);
         if (Object.keys(errores).length > 0) return;
 
@@ -303,13 +303,10 @@ export function iniciarFormularios(administrador) {
         const direccionUrl = `https://www.google.com/maps?q=${encodeURIComponent(ubicacionQuery)}`;
 
         if (edicion === -1) {
-            // 1. Sube la foto a Cloudinary y obtiene la URL
-            const imagenUrl = await subirImagen(datos.imagen);
-
-            // 2. Envía el JSON al backend en Fly.io
+            // Envía el JSON al backend en Fly.io con la URL directa de la imagen
             await crearCanchaApi({
                 nombre: datos.nombre,
-                imagenUrl,
+                imagenUrl: datos.imagen,
                 descripcion: datos.detalle || `Cancha deportiva de ${datos.categoria} en ${datos.ciudad}`,
                 direccion: datos.direccion,
                 direccionUrl,
@@ -329,12 +326,7 @@ export function iniciarFormularios(administrador) {
         // Edición de una cancha existente (edicion !== -1)
         const canchaAnterior = administrador.canchas[edicion];
         const activa = canchaAnterior ? canchaAnterior.activa : true;
-        let imagenUrl = canchaAnterior ? canchaAnterior.imagen : "";
-
-        // Si se seleccionó una imagen nueva al editar, la sube a Cloudinary
-        if (datos.imagen) {
-            imagenUrl = await subirImagen(datos.imagen);
-        }
+        const imagenUrl = datos.imagen || (canchaAnterior ? canchaAnterior.imagen : "");
 
         await actualizarCanchaApi(canchaAnterior.id, {
             nombre: datos.nombre,

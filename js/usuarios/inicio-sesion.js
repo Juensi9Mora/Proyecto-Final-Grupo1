@@ -1,6 +1,12 @@
 import { login } from "../services/apiService.js";
 import { iniciarSesion, guardarToken } from "../services/sesionService.js";
 
+// Al cargar la página de inicio de sesión, despierta el servidor en segundo plano
+fetch("https://proyecto-final-grupo1-backend.fly.dev", {
+    method: "GET",
+    mode: "no-cors",
+}).catch(() => {}); // Ignora errores; el objetivo es despertar el contenedor
+
 // Si venía de Reservas, el link "Registrarse" también lleva la nota.
 const enlaceRegistro = document.getElementById("ir-registro");
 if (enlaceRegistro && new URLSearchParams(window.location.search).get("volver") === "reservas") {
@@ -67,6 +73,13 @@ formularioLogin.addEventListener("submit", async (evento) => {
 
     if (Object.keys(errores).length > 0) return; // campos vacíos → se detiene aquí
 
+    const botonSubmit = formularioLogin.querySelector('button[type="submit"]');
+    const textoOriginal = botonSubmit ? botonSubmit.textContent : "";
+    if (botonSubmit) {
+        botonSubmit.disabled = true;
+        botonSubmit.textContent = "Ingresando...";
+    }
+
     // la autenticación ahora la hace el backend
     let respuesta;
     try {
@@ -74,6 +87,10 @@ formularioLogin.addEventListener("submit", async (evento) => {
     } catch (error) {
         mensajeLogin.textContent = error.message;
         mensajeLogin.className = "mensaje mensaje-error";
+        if (botonSubmit) {
+            botonSubmit.disabled = false;
+            botonSubmit.textContent = textoOriginal;
+        }
         return;
     }
 
@@ -83,7 +100,7 @@ formularioLogin.addEventListener("submit", async (evento) => {
         nombre: respuesta.nombre,
         correo: respuesta.email,
         telefono: respuesta.telefono,
-        rol: respuesta.rol.toLowerCase(),   // el backend devuelve "ADMIN"/"CLIENTE"; tu frontend usa "admin"/"cliente"
+        rol: (respuesta.rol || "cliente").toLowerCase(),   // el backend devuelve "ADMIN"/"CLIENTE"; tu frontend usa "admin"/"cliente"
     });
 
     mensajeLogin.textContent = `¡Bienvenido, ${respuesta.nombre}!`;
@@ -93,7 +110,5 @@ formularioLogin.addEventListener("submit", async (evento) => {
     const volver = new URLSearchParams(window.location.search).get("volver");
     const destino = volver === "reservas" ? "reservas.html" : "perfil.html";
 
-    setTimeout(() => {
-        window.location.href = destino;
-    }, 800);
+    window.location.href = destino;
 });

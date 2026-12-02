@@ -14,7 +14,7 @@ export function capturarDatos() {
     detalle: document.getElementById("detalle").value.trim(),
     moneda: document.getElementById("moneda").value,
     valor: Number(document.getElementById("valor").value),
-    imagen: document.getElementById("imagen").files[0],
+    imagen: campoImagen ? campoImagen.value.trim() : "",
   };
 }
 
@@ -47,9 +47,9 @@ export function validarCancha(cancha) {
     errores.valor = "El valor por hora debe ser un número mayor que 0.";
   }
   if (!cancha.imagen) {
-    errores.imagen = "Selecciona una imagen de la cancha.";
-  } else if (!cancha.imagen.type.startsWith("image/")) {
-    errores.imagen = "El archivo debe ser una imagen (.jpg, .png, .webp).";
+    errores.imagen = "Ingresa la URL de la imagen de la cancha.";
+  } else if (!/^https?:\/\/.+/i.test(cancha.imagen)) {
+    errores.imagen = "La URL debe comenzar con http:// o https://";
   }
   return errores;
 }
