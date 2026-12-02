@@ -1,3 +1,5 @@
+import { API_URL } from "./apiService.js";
+
 // se reemplaza con el url de la imagen
 // aqui f_auto elige el mejor formato, q_auto ajusta la calidad
 // y w_ reduce el ancho al tamaño que realmente se ve en pantalla.
@@ -10,7 +12,7 @@ function img(id, ancho) {
 }
 
 /* SERVICIO DE CANCHAS: fuente única de canchas para el catálogo, el panel y las reservas */
-const CLAVE_ADMIN = "canchasMiCancha";
+// const CLAVE_ADMIN = "canchasMiCancha";
 
 /* Canchas base del catálogo */
 export const CANCHAS_BASE = [
@@ -53,6 +55,8 @@ export const crearId = (nombre, ciudad) => `${normalizar(nombre)}|${normalizar(c
 const corregirCiudad = (ciudad) =>
     ({ bogota: "Bogotá", medellin: "Medellín" }[normalizar(ciudad)] ?? ciudad.trim());
 
+const monedaDe = (pais) => (normalizar(pais) === "peru" ? "PEN" : "COP");
+
 /* "COP 60.000 / hora" -> { moneda: "COP", valor: 60000 }; "PEN 80.00 / hora" -> 80 */
 function leerPrecio(texto) {
     const [moneda, numero] = texto.split(" ");
@@ -77,40 +81,81 @@ function desdeBase(c) {
         balon: c.balon,
         direccion: c.direccion || `${ciudad}, ${pais}`,
         detalle: c.detalle ?? `Cancha deportiva para practicar ${c.deporte} en ${ciudad}`,
+        activa: true,
         origen: "base"
     };
 }
-
-function desdeAdmin(c) {
-    const pais = c.pais === "Peru" ? "Perú" : c.pais;
-    return {
-        id: crearId(c.nombre, c.ciudad),
-        nombre: c.nombre.trim(),
-        pais,
-        ciudad: c.ciudad,
-        sede: `${c.ciudad}, ${pais}`,
-        categoria: c.categoria,
-        subcategoria: c.subcategoria ?? "",
-        moneda: c.moneda,
-        valor: Number(c.valor),
-        imagen: c.imagen,
-        balon: c.balon,
-        direccion: c.direccion || `${c.ciudad}, ${pais}`,
-        detalle: c.detalle && c.detalle !== "undefined" ? c.detalle : `Cancha deportiva ubicada en ${c.ciudad}`,
-        origen: "admin"
-    };
-}
-
-function leerAdmin() {
+  //manejar desde la API
+export async function cargarCanchasApi(soloActivas = true) {
     try {
-        return JSON.parse(localStorage.getItem(CLAVE_ADMIN)) || [];
-    } catch {
+        const ruta = soloActivas ? `${API_URL}/canchas/activas` : `${API_URL}/canchas`;
+        //espera a que Fly.io responda y entrega el arreglo real de canchas para que aparezca en pantalla.
+        const r = await fetch(ruta);
+        if (!r.ok) return [];
+        const lista = await r.json();
+        return lista.map((c) => {
+            const pais = normalizar(c.pais) === "peru" ? "Perú" : c.pais;
+            const ciudad = corregirCiudad(c.ciudad);
+            return {
+                id: String(c.id),
+                nombre: c.nombre.trim(),
+                pais,
+                ciudad,
+                sede: `${ciudad}, ${pais}`,
+                categoria: c.categoria,
+                subcategoria: "",
+                moneda: monedaDe(pais),
+                valor: Number(c.precioHora),
+                imagen: c.imagenUrl,
+                direccion: c.direccion,
+                direccionUrl: c.direccionUrl,
+                detalle: c.descripcion,
+                activa: c.estado ? c.estado === "ACTIVA" : true,
+                origen: "backend"
+            };
+        });
+    } catch (error) {
+        console.error("Error cargando canchas desde API:", error);
         return [];
     }
 }
 
-/* Todas las canchas reservables: las activas del panel + las base del catálogo */
-export function obtenerCanchas() {
-    const admin = leerAdmin().filter((c) => c.activa).map(desdeAdmin);
-    return [...admin, ...CANCHAS_BASE.map(desdeBase)];
+export async function obtenerCanchas() {
+    const canchasNube = await cargarCanchasApi(true);
+    return [...canchasNube, ...CANCHAS_BASE.map(desdeBase)];
 }
+
+// Desde MySQL local
+// function desdeAdmin(c) {
+//     const pais = c.pais === "Peru" ? "Perú" : c.pais;
+//     return {
+//         id: crearId(c.nombre, c.ciudad),
+//         nombre: c.nombre.trim(),
+//         pais,
+//         ciudad: c.ciudad,
+//         sede: `${c.ciudad}, ${pais}`,
+//         categoria: c.categoria,
+//         subcategoria: c.subcategoria ?? "",
+//         moneda: c.moneda,
+//         valor: Number(c.valor),
+//         imagen: c.imagen,
+//         balon: c.balon,
+//         direccion: c.direccion || `${c.ciudad}, ${pais}`,
+//         detalle: c.detalle && c.detalle !== "undefined" ? c.detalle : `Cancha deportiva ubicada en ${c.ciudad}`,
+//         origen: "admin"
+//     };
+// }
+
+// function leerAdmin() {
+//     try {
+//         return JSON.parse(localStorage.getItem(CLAVE_ADMIN)) || [];
+//     } catch {
+//         return [];
+//     }
+// }
+
+// /* Todas las canchas reservables: las activas del panel + las base del catálogo */
+// export function obtenerCanchas() {
+//     const admin = leerAdmin().filter((c) => c.activa).map(desdeAdmin);
+//     return [...admin, ...CANCHAS_BASE.map(desdeBase)];
+// }
