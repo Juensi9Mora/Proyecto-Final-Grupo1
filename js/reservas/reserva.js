@@ -44,9 +44,10 @@ export class Reserva {
             .forEach((r) => marcar(r.inicio, r.horas, "ocupada"));
 
         // 3. Marcar horarios agregados en la selección actual del usuario
-        leerConfirmadas()
-            .filter((r) => String(r.canchaId) === String(canchaId) && r.fecha === fecha && r.estado !== "cancelada")
-            .forEach((r) => marcar(r.inicio, r.horas, "ocupada"));
+        this.items
+            .filter((i) => i.id !== ignorarId && String(i.canchaId) === String(canchaId) && i.fecha === fecha)
+            .forEach((i) => marcar(i.inicio, i.horas, "propia"));
+
         return mapa;
     }
 
